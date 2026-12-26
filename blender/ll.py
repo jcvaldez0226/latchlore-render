@@ -647,3 +647,88 @@ def danger_strip(loc, length=4.0, width=0.9):
         b.inputs["Base Color"].default_value = lin(AMBER); b.inputs["Emission Color"].default_value = lin(AMBER)
         b.inputs["Emission Strength"].default_value = 1.5; b.inputs["Alpha"].default_value = 0.45
     return box("trajectory", (length, width, 0.004), m, loc=loc)
+
+# ---------------------------------------------------------------- park lock (002)
+
+def build_park_lock(loc=(0, 0, 1.15), teeth=12, R_out=0.30, R_root=0.245, chipped=False):
+    """Parking lock on a display plate, facing -Y. Gear turns about Y ('gear_spin'), pawl pivots about Y ('pawl_pivot').
+    Pawl 0 deg = tooth resting in a notch; positive = lifted. Cam slides along X ('cam'). Returns (root, parts)."""
+    root = empty("park_lock", loc=loc)
+    box("plate", (1.25, 0.04, 1.05), "navy", bevel=0.02, parent=root, loc=(-0.05, 0.16, 0.12))
+    box("plate_trim", (1.27, 0.03, 0.02), "amber_glow", parent=root, loc=(-0.05, 0.135, 0.645))
+    cyl("post", 0.05, loc[2] - 0.35, "dark", parent=root, loc=(-0.05, 0.16, -(loc[2] - 0.35) / 2 - 0.4))
+    box("foot", (0.6, 0.45, 0.04), "dark", bevel=0.01, parent=root, loc=(-0.05, 0.16, -loc[2] + 0.02))
+    cyl("shaft", 0.055, 0.5, "steel", along="y", parent=root, loc=(0, 0.0, 0), bevel=0.004)
+    torus("shaft_ring", 0.058, 0.008, "amber_glow", along="y", parent=root, loc=(0, -0.2, 0))
+    spin = empty("gear_spin", root, (0, 0, 0))
+    cyl("hub", R_root, 0.08, "steel", along="y", segs=72, parent=spin, bevel=0.006)
+    cyl("hub_face", 0.12, 0.085, "dark", along="y", parent=spin)
+    pitch = 2 * math.pi / teeth
+    for i in range(teeth):
+        a = pitch * i                      # tooth centred at angle a (0 = straight up)
+        r = (R_out + R_root) / 2
+        box("tooth", (0.06, 0.08, R_out - R_root + 0.01), "steel", bevel=0.006, parent=spin,
+            loc=(r * math.sin(a), 0, r * math.cos(a)), rot=(0, a, 0))
+    for i in range(6):
+        a = math.pi / 3 * i
+        cyl("bolt", 0.014, 0.09, "dark", along="y", parent=spin, loc=(0.075 * math.sin(a), 0, 0.075 * math.cos(a)))
+    # pawl: pivot left of the gear; arm runs right over the gear; tooth hangs down into the notch at angle -pitch/2
+    na = -pitch / 2
+    tip = Vector((0.252 * math.sin(na), 0, 0.252 * math.cos(na)))       # just above the notch root
+    piv_at = Vector((-0.46, -0.075, 0.34))
+    piv = empty("pawl_pivot", root, tuple(piv_at))
+    cyl("pivot_pin", 0.03, 0.14, "dark", along="y", parent=root, loc=(piv_at.x, 0.03, piv_at.z))
+    arm_len = 0.62
+    box("pawl_arm", (arm_len, 0.05, 0.075), "amber_paint", bevel=0.012, parent=piv, loc=(arm_len / 2 - 0.03, 0, 0))
+    tx = tip.x - piv_at.x
+    tooth_h = piv_at.z - tip.z
+    box("pawl_tooth", (0.058, 0.044, tooth_h if not chipped else tooth_h * 0.55), "amber_paint", bevel=0.01, parent=piv,
+        loc=(tx, 0, -(tooth_h / 2 if not chipped else tooth_h * 0.275)))
+    if chipped:
+        box("chip_edge", (0.06, 0.052, 0.012), "steel", parent=piv, loc=(tx, 0, -tooth_h * 0.55))
+    cyl("pawl_pin", 0.02, 0.07, "steel", along="y", parent=piv, loc=(0, 0, 0))
+    # return spring from pawl arm up to the plate
+    for k in range(9):
+        torus("spring", 0.022, 0.005, "amber_glow", rs=8, segs=24, parent=root, loc=(-0.1, -0.075, 0.42 + k * 0.018))
+    box("spring_tab", (0.06, 0.03, 0.02), "dark", parent=root, loc=(-0.1, -0.075, 0.6))
+    # cam: cone on a rod, slides along X above the pawl tail
+    cam = empty("cam", root, (0.45, -0.075, 0.43))
+    cyl("cam_cone", 0.075, 0.16, "steel", r2=0.02, along="x", parent=cam, loc=(-0.08, 0, 0))
+    cyl("cam_rod", 0.016, 0.5, "dark", along="x", parent=cam, loc=(0.25, 0, 0))
+    torus("cam_ring", 0.03, 0.006, "amber_glow", along="x", parent=cam, loc=(0.02, 0, 0))
+    parts = {"spin": spin, "pawl": piv, "cam": cam, "pitch": pitch, "tip": tip, "piv": piv_at}
+    return root, parts
+
+
+def build_shifter(loc=(0, 0, 0), font_path=None):
+    """Console with a P-R-N-D gate and a lever (pivot 'shift_pivot', rot X: P=-22, R=-8, N=6, D=20 deg)."""
+    root = empty("shifter", loc=loc)
+    box("console", (0.36, 0.62, 0.86), "navy", bevel=0.04, parent=root, loc=(0, 0, 0.43))
+    box("top", (0.38, 0.64, 0.04), "dark", bevel=0.012, parent=root, loc=(0, 0, 0.88))
+    box("slot", (0.03, 0.42, 0.01), "glass_dark", parent=root, loc=(0, 0, 0.902))
+    box("led", (0.37, 0.02, 0.02), "amber_glow", parent=root, loc=(0, -0.32, 0.8))
+    for k, (ch, y) in enumerate((("P", 0.16), ("R", 0.055), ("N", -0.05), ("D", -0.155))):
+        text("gate_" + ch, ch, 0.085, "white_glow", font_path, extrude=0.003, parent=root, loc=(0.11, y, 0.93), rot=(R(55), 0, 0))
+    piv = empty("shift_pivot", root, (0, 0, 0.9))
+    cyl("stalk", 0.016, 0.26, "steel", parent=piv, loc=(0, 0, 0.13))
+    ball("knob", 0.045, "dark", scale=(1, 1, 1.25), parent=piv, loc=(0, 0, 0.29))
+    torus("knob_ring", 0.044, 0.006, "amber_glow", parent=piv, loc=(0, 0, 0.27))
+    box("boot", (0.07, 0.07, 0.03), "rubber", bevel=0.01, parent=piv, loc=(0, 0, 0.01))
+    return root, piv
+
+
+SHIFT_ANGLE = {"P": -22, "R": -8, "N": 6, "D": 20}
+
+
+def build_display(loc=(0, 0, 1.5), font_path=None, lines=()):
+    """Dash display panel facing -Y with named text objects that can be shown/hidden: lines = [(key, body, size, mat, (x, z))]."""
+    root = empty("display", loc=loc)
+    box("frame", (0.86, 0.06, 0.5), "dark", bevel=0.03, parent=root)
+    box("screen", (0.8, 0.02, 0.44), "glass_dark", bevel=0.01, parent=root, loc=(0, -0.025, 0))
+    box("led", (0.8, 0.01, 0.012), "amber_glow", parent=root, loc=(0, -0.036, -0.215))
+    cyl("stand", 0.025, loc[2] - 0.25, "dark", parent=root, loc=(0, 0.02, -(loc[2] - 0.25) / 2 - 0.25))
+    box("base", (0.4, 0.3, 0.03), "dark", parent=root, loc=(0, 0.02, -loc[2] + 0.015))
+    out = {}
+    for key, body, size, m, (x, z) in lines:
+        out[key] = text("disp_" + key, body, size, m, font_path, extrude=0.002, parent=root, loc=(x, -0.04, z), rot=(R(90), 0, 0))
+    return root, out
