@@ -732,3 +732,407 @@ def build_display(loc=(0, 0, 1.5), font_path=None, lines=()):
     for key, body, size, m, (x, z) in lines:
         out[key] = text("disp_" + key, body, size, m, font_path, extrude=0.002, parent=root, loc=(x, -0.04, z), rot=(R(90), 0, 0))
     return root, out
+
+# ---------------------------------------------------------------- train (003)
+
+def build_track(length=72.0, y0=-12.0, period=12.0):
+    """Rails along +Y at x=+-0.72 (standard gauge), ties every 0.6 m and lineside posts every 12 m.
+    Move the returned 'scroll' empty by -(distance % period) on Y to show motion. Returns (root, scroll)."""
+    root = empty("track")
+    box("ground", (80, 140, 0.1), "concrete", parent=root, loc=(0, 30, -0.25))
+    box("ballast", (3.6, 140, 0.2), "dark", bevel=0.05, parent=root, loc=(0, 30, -0.12))
+    for sx in (-1, 1):
+        box("rail", (0.07, 140, 0.15), "steel", bevel=0.01, parent=root, loc=(sx * 0.72, 30, 0.075))
+    scroll = empty("track_scroll", root)
+    n = int(length / 0.6)
+    for i in range(n):
+        box("tie", (2.6, 0.22, 0.14), "dark", bevel=0.01, parent=scroll, loc=(0, y0 + i * 0.6, 0.0))
+    k = int(length / period)
+    for i in range(k):
+        y = y0 + i * period
+        for sx in (-1, 1):
+            cyl("post", 0.06, 3.2, "steel", segs=12, parent=scroll, loc=(sx * 3.4, y, 1.6))
+            box("post_cap", (0.3, 0.12, 0.12), "amber_paint", parent=scroll, loc=(sx * 3.4, y, 3.2))
+        box("mile", (0.4, 0.06, 0.5), "white", parent=scroll, loc=(-2.6, y + 6, 0.55))
+    return root, scroll
+
+
+def build_locomotive(front_y=1.8, floor_z=1.2, font_path=None):
+    """Generic road locomotive shell (no real livery). Nose at +Y = front_y, cab floor at floor_z. Returns (root, parts)."""
+    root = empty("loco")
+    L = 16.0; yb = front_y - L
+    box("frame", (3.0, L, 0.35), "dark", bevel=0.03, parent=root, loc=(0, yb + L / 2, floor_z - 0.2))
+    box("hood", (2.5, L - 4.2, 2.9), "navy", bevel=0.08, parent=root, loc=(0, yb + (L - 4.2) / 2, floor_z + 1.45))
+    box("cab", (3.0, 3.0, 2.9), "navy", bevel=0.1, parent=root, loc=(0, front_y - 2.2, floor_z + 1.45))
+    box("nose", (2.8, 1.2, 1.25), "navy", bevel=0.12, parent=root, loc=(0, front_y - 0.6, floor_z + 0.6))
+    box("stripe", (3.04, L, 0.12), "amber_paint", parent=root, loc=(0, yb + L / 2, floor_z + 0.25))
+    box("nose_stripe", (2.84, 1.22, 0.12), "amber_paint", parent=root, loc=(0, front_y - 0.6, floor_z + 0.9))
+    for sx in (-1, 1):
+        box("windshield", (1.15, 0.05, 0.85), "glass_dark", bevel=0.03, parent=root, loc=(sx * 0.66, front_y - 0.72, floor_z + 2.0))
+        box("side_win", (0.05, 1.0, 0.8), "glass_dark", bevel=0.02, parent=root, loc=(sx * 1.51, front_y - 1.9, floor_z + 2.0))
+        cyl("headlight", 0.11, 0.06, "white_glow", along="y", parent=root, loc=(sx * 0.42, front_y + 0.005, floor_z + 0.62))
+        cyl("ditch", 0.08, 0.06, "amber_glow", along="y", parent=root, loc=(sx * 1.15, front_y + 0.005, floor_z - 0.05))
+    box("pilot", (3.0, 0.4, 0.55), "dark", bevel=0.04, parent=root, loc=(0, front_y - 0.1, floor_z - 0.55))
+    parts = {"wheels": []}
+    for by in (front_y - 3.6, yb + 3.4):
+        for sx in (-1, 1):
+            box("sideframe", (0.12, 3.4, 0.25), "dark", bevel=0.03, parent=root, loc=(sx * 0.95, by, 0.92))
+        box("bolster", (1.7, 0.6, 0.3), "dark", bevel=0.03, parent=root, loc=(0, by, 0.95))
+        for dy in (-1.1, 0, 1.1):
+            for sx in (-1, 1):
+                w = empty("wheel_spin", root, (sx * 0.72, by + dy, 0.52))
+                cyl("wheel", 0.5, 0.14, "steel", along="x", segs=48, parent=w, bevel=0.01)
+                cyl("hub", 0.18, 0.17, "dark", along="x", parent=w)
+                box("spoke", (0.16, 0.08, 0.7), "dark", parent=w)
+                parts["wheels"].append(w)
+    # one detailed brake shoe on the front-right wheel (for the close-up)
+    wx, wy = 0.72 + 0.0, front_y - 3.6 + 1.1
+    shoe = empty("brake_shoe", root, (wx, wy + 0.56, 0.52))
+    box("shoe", (0.16, 0.08, 0.42), "dark", bevel=0.01, parent=shoe)
+    box("shoe_hot", (0.14, 0.02, 0.36), "amber_glow", parent=shoe, loc=(0, -0.045, 0))
+    cyl("shoe_rod", 0.025, 0.5, "steel", along="y", parent=shoe, loc=(0, 0.28, 0))
+    parts["shoe"] = shoe
+    parts["shoe_hot"] = next(o for o in shoe.children if o.name.startswith("shoe_hot"))
+    return root, parts
+
+
+def build_cab_interior(origin=(0, 0, 1.2), font_path=None, dial_png=None):
+    """Locomotive cab interior facing +Y: desk with throttle, automatic brake handle, horn handle,
+    alerter light + reset button, speed readout, brake gauge, seat and a floor pedal. Returns (root, parts)."""
+    root = empty("cab_in", loc=origin)
+    box("floor", (2.9, 2.9, 0.04), "plate", parent=root, loc=(0, -0.2, -0.02))
+    box("wall_L", (0.05, 2.9, 2.6), "wall", parent=root, loc=(-1.45, -0.2, 1.3))
+    box("wall_R", (0.05, 2.9, 2.6), "wall", parent=root, loc=(1.45, -0.2, 1.3))
+    box("ceiling", (2.9, 2.9, 0.05), "dark", parent=root, loc=(0, -0.2, 2.6))
+    box("front_low", (2.9, 0.08, 0.9), "navy", parent=root, loc=(0, 1.3, 0.45))
+    box("front_mid", (0.2, 0.08, 1.0), "navy", parent=root, loc=(0, 1.3, 1.65))
+    box("front_top", (2.9, 0.08, 0.5), "navy", parent=root, loc=(0, 1.3, 2.4))
+    box("ceil_led", (2.4, 0.03, 0.03), "amber_glow", parent=root, loc=(0, 1.2, 2.5))
+    # desk
+    box("desk", (1.5, 0.55, 0.12), "dark", bevel=0.02, parent=root, loc=(0, 0.95, 0.86))
+    box("desk_body", (1.5, 0.5, 0.8), "navy", bevel=0.02, parent=root, loc=(0, 1.0, 0.4))
+    box("desk_led", (1.5, 0.02, 0.02), "amber_glow", parent=root, loc=(0, 0.67, 0.8))
+    box("panel", (1.1, 0.06, 0.34), "dark", bevel=0.02, parent=root, loc=(0, 1.2, 1.08), rot=(R(-12), 0, 0))
+    P = {}
+    # throttle (world -X side = engineer's right hand when facing +Y)
+    P["throttle"] = empty("throttle_pivot", root, (-0.42, 0.9, 0.93))
+    box("thr_quad", (0.12, 0.3, 0.05), "steel", bevel=0.01, parent=root, loc=(-0.42, 0.9, 0.92))
+    cyl("thr_stalk", 0.014, 0.18, "steel", parent=P["throttle"], loc=(0, 0, 0.09))
+    box("thr_grip", (0.12, 0.04, 0.04), "amber_paint", bevel=0.012, parent=P["throttle"], loc=(0, 0, 0.19))
+    P["brake"] = empty("brake_pivot", root, (0.42, 0.9, 0.93))
+    cyl("brk_base", 0.07, 0.04, "steel", parent=root, loc=(0.42, 0.9, 0.93))
+    cyl("brk_arm", 0.014, 0.2, "steel", along="y", parent=P["brake"], loc=(0, -0.1, 0.05))
+    ball("brk_knob", 0.03, "dark", parent=P["brake"], loc=(0, -0.2, 0.05))
+    P["horn"] = empty("horn_pivot", root, (-0.15, 0.85, 0.93))
+    box("horn_lever", (0.03, 0.12, 0.02), "white", bevel=0.005, parent=P["horn"], loc=(0, -0.06, 0.02))
+    # alerter light, reset button, readouts on the panel
+    cyl("al_bezel", 0.06, 0.03, "steel", along="y", parent=root, loc=(0.0, 1.16, 1.14))
+    P["al_on"] = cyl("al_on", 0.048, 0.035, "amber_glow", along="y", parent=root, loc=(0.0, 1.15, 1.14))
+    P["al_off"] = cyl("al_off", 0.048, 0.033, "glass_dark", along="y", parent=root, loc=(0.0, 1.152, 1.14))
+    text("al_label", "ALERTER", 0.04, "white_glow", font_path, extrude=0.001, parent=root, loc=(0, 1.15, 1.06), rot=(R(78), 0, 0))
+    P["reset"] = cyl("reset_btn", 0.03, 0.03, "cyan_glow", along="y", parent=root, loc=(0.2, 1.15, 1.1))
+    box("screen", (0.4, 0.02, 0.2), "glass_dark", parent=root, loc=(-0.32, 1.165, 1.12), rot=(R(-12), 0, 0))
+    P["spd"] = text("spd", "60 MPH", 0.07, "amber_glow", font_path, extrude=0.001, parent=root, loc=(-0.32, 1.15, 1.15), rot=(R(78), 0, 0))
+    P["kmh"] = text("kmh", "(97 KM/H)", 0.035, "white_glow", font_path, extrude=0.001, parent=root, loc=(-0.32, 1.15, 1.09), rot=(R(78), 0, 0))
+    P["timer"] = text("timer", "", 0.06, "white_glow", font_path, extrude=0.001, parent=root, loc=(0.36, 1.15, 1.13), rot=(R(78), 0, 0))
+    if dial_png:
+        P["gauge"] = build_gauge(dial_png, (0.62, 1.12, 1.33), value=0.56, scale=0.7)
+        P["gauge"].parent = root
+        P["needle"] = next(o for o in P["gauge"].children if o.name.startswith("needle_pivot"))
+    # seat and pedal
+    box("seat", (0.5, 0.5, 0.08), "rubber", bevel=0.03, parent=root, loc=(0, 0.0, 0.42))
+    box("seat_back", (0.5, 0.08, 0.6), "rubber", bevel=0.03, parent=root, loc=(0, -0.26, 0.75))
+    cyl("seat_post", 0.04, 0.38, "dark", parent=root, loc=(0, 0, 0.2))
+    P["pedal"] = build_pedal((-0.105, 0.55, 0.0))
+    P["pedal"].parent = root
+    P["pedal_piv"] = next(o for o in P["pedal"].children if o.name.startswith("pedal_pivot"))
+    return root, P
+
+
+RIVET_POSES.update({
+    "seated": {"hip_R": (-88, 0, 0), "knee_R": (88, 0, 0), "hip_L": (-88, 0, 0), "knee_L": (88, 0, 0),
+               "shoulder_R": (-55, -8, 0), "elbow_R": (-40, 0, 0), "shoulder_L": (-55, 8, 0), "elbow_L": (-40, 0, 0)},
+    "slumped": {"hip_R": (-88, 0, 0), "knee_R": (88, 0, 0), "hip_L": (-88, 0, 0), "knee_L": (88, 0, 0),
+                "chest": (28, 0, 12), "head": (38, 0, 18), "shoulder_R": (8, -4, 0), "elbow_R": (-10, 0, 0),
+                "shoulder_L": (8, 4, 0), "elbow_L": (-10, 0, 0)},
+})
+
+# ---------------------------------------------------------------- elevator (004)
+
+def build_elevator_shaft(top=22.0, font_path=None):
+    """Open-front hoistway (camera at -Y): concrete walls x=+-1.8, back y=+1.4, T guide rails at x=+-0.95,
+    governor sheave (axis Y) at (1.4, 0, top-0.6) with flyweights, tension sheave in the pit, overspeed switch, pit buffer."""
+    root = empty("shaft")
+    box("back", (3.8, 0.2, top + 2), "concrete", parent=root, loc=(0, 1.5, top / 2))
+    for sx in (-1, 1):
+        box("side", (0.2, 3.0, top + 2), "concrete", parent=root, loc=(sx * 1.9, 0, top / 2))
+    box("pit", (3.8, 3.0, 0.2), "concrete", parent=root, loc=(0, 0, -0.1))
+    box("ceiling", (3.8, 3.0, 0.3), "concrete", parent=root, loc=(0, 0, top + 0.6))
+    for k in range(int(top / 3.5) + 1):                 # landing sills and floor marks on the back wall
+        z = 1.0 + k * 3.5
+        box("sill", (1.7, 0.12, 0.06), "steel", parent=root, loc=(0, 1.36, z))
+        box("mark", (0.5, 0.03, 0.05), "amber_glow", parent=root, loc=(-1.3, 1.39, z + 1.6))
+        text("floor_no", str(k + 1), 0.28, "white", font_path, extrude=0.005, parent=root, loc=(-1.3, 1.38, z + 1.25), rot=(R(90), 0, 0))
+    for sx in (-1, 1):
+        box("rail_blade", (0.14, 0.022, top + 1), "steel", parent=root, loc=(sx * 0.96, 0, top / 2))
+        box("rail_flange", (0.025, 0.16, top + 1), "steel", parent=root, loc=(sx * 1.04, 0, top / 2))
+        for k in range(int(top / 2.5)):
+            box("bracket", (0.8, 0.08, 0.1), "dark", parent=root, loc=(sx * 1.45, 0, 1.0 + k * 2.5))
+    P = {}
+    GX, GZ, GR = 1.4, top - 0.6, 0.3
+    box("gov_stand", (0.16, 0.5, 0.9), "navy", bevel=0.02, parent=root, loc=(GX, 0.3, GZ - 0.2))
+    gs = empty("gov_spin", root, (GX, -0.05, GZ))
+    torus("gov_rim", GR, 0.03, "steel", along="y", parent=gs)
+    cyl("gov_disc", GR - 0.02, 0.04, "dark", along="y", segs=48, parent=gs)
+    cyl("gov_hub", 0.05, 0.08, "steel", along="y", parent=gs)
+    for k in range(6):
+        a = math.pi / 3 * k
+        box("gov_mark", (0.03, 0.045, 0.06), "amber_glow", parent=gs, loc=(0.22 * math.sin(a), -0.03, 0.22 * math.cos(a)), rot=(0, a, 0))
+    P["fly"] = []
+    for sx in (-1, 1):                                   # flyweights pivot on the disc face, swing outward
+        piv = empty("fly_pivot", gs, (sx * 0.06, -0.05, 0.0))
+        box("fly_arm", (0.025, 0.02, 0.17), "steel", parent=piv, loc=(0, 0, sx * 0.085))
+        ball("fly_w", 0.04, "amber_paint", parent=piv, loc=(0, 0, sx * 0.17))
+        P["fly"].append((piv, sx))
+    box("gov_spring", (0.012, 0.01, 0.12), "amber_glow", parent=gs, loc=(0, -0.055, 0))
+    # rope jaw (latch) at the car-side strand, x = GX - GR
+    for sy in (-1, 1):
+        j = empty("jaw", root, (GX - GR, sy * 0.09, GZ - 0.55))
+        box("jaw_block", (0.06, 0.06, 0.16), "amber_paint", bevel=0.01, parent=j)
+        P.setdefault("jaws", []).append((j, sy))
+    box("switch_box", (0.2, 0.12, 0.24), "dark", bevel=0.02, parent=root, loc=(GX + 0.05, 0.2, GZ + 0.55))
+    P["switch_on"] = cyl("switch_lamp", 0.035, 0.03, "amber_glow", along="y", parent=root, loc=(GX + 0.05, 0.13, GZ + 0.6))
+    P["switch_off"] = cyl("switch_lamp_off", 0.035, 0.028, "glass_dark", along="y", parent=root, loc=(GX + 0.05, 0.131, GZ + 0.6))
+    # main machine sheave above the car with brake arms
+    box("machine", (1.0, 0.6, 0.5), "navy", bevel=0.03, parent=root, loc=(0, 0.6, top + 0.15))
+    cyl("main_sheave", 0.32, 0.2, "steel", along="y", parent=root, loc=(0, 0.0, top))
+    P["brake_arms"] = []
+    for sx in (-1, 1):
+        b = empty("brake_arm", root, (sx * 0.42, 0.0, top))
+        box("brake_pad", (0.06, 0.16, 0.3), "amber_paint", bevel=0.01, parent=b)
+        P["brake_arms"].append((b, sx))
+    # tension sheave + buffer in the pit
+    cyl("tension_sheave", GR, 0.05, "steel", along="y", parent=root, loc=(GX, -0.05, 0.6))
+    box("tension_weight", (0.2, 0.12, 0.3), "dark", parent=root, loc=(GX, -0.05, 0.2))
+    for k in range(7):
+        torus("buffer_coil", 0.16, 0.025, "amber_paint", rs=10, segs=32, parent=root, loc=(0, 0, 0.15 + k * 0.07))
+    P["GX"], P["GZ"], P["GR"] = GX, GZ, GR
+    return root, P
+
+
+def build_elevator_car(font_path=None):
+    """Open-front car (inside visible from -Y), 1.6 x 1.6 x 2.3, safeties under both rails, safety lever on top.
+    Origin at the platform top. Returns (root, parts)."""
+    root = empty("car")
+    box("platform", (1.7, 1.7, 0.14), "dark", bevel=0.02, parent=root, loc=(0, 0, -0.07))
+    box("floor", (1.6, 1.6, 0.02), "plate", parent=root, loc=(0, 0, 0.01))
+    box("wall_back", (1.6, 0.06, 2.3), "navy", parent=root, loc=(0, 0.8, 1.15))
+    for sx in (-1, 1):
+        box("wall_side", (0.06, 1.6, 2.3), "navy", parent=root, loc=(sx * 0.8, 0, 1.15))
+        box("rail_h", (0.03, 1.4, 0.04), "steel", parent=root, loc=(sx * 0.76, 0, 0.95))
+        box("trim", (0.08, 0.06, 2.3), "amber_paint", parent=root, loc=(sx * 0.8, -0.8, 1.15))
+        box("shoe_guide", (0.18, 0.18, 0.16), "dark", parent=root, loc=(sx * 0.87, 0, 2.2))
+    box("ceiling", (1.7, 1.7, 0.08), "dark", parent=root, loc=(0, 0, 2.34))
+    box("light", (1.0, 1.0, 0.01), "white_glow", parent=root, loc=(0, 0, 2.295))
+    box("crosshead", (1.9, 0.22, 0.2), "dark", bevel=0.02, parent=root, loc=(0, 0, 2.6))
+    for sx in (-1, 1):
+        box("stile", (0.1, 0.18, 2.9), "dark", parent=root, loc=(sx * 0.9, 0, 1.25))
+    box("hitch", (0.5, 0.2, 0.12), "steel", parent=root, loc=(0, 0, 2.76))
+    P = {"wedges": []}
+    for sx in (-1, 1):                                   # safety housings straddling each rail, wedges slide up
+        box("safety", (0.22, 0.3, 0.18), "dark", bevel=0.02, parent=root, loc=(sx * 0.95, 0.0, -0.25))
+        for sy in (-1, 1):
+            w = empty("wedge", root, (sx * 0.95, sy * 0.045, -0.48))
+            box("wedge_block", (0.14, 0.03, 0.16), "amber_paint", bevel=0.005, parent=w)
+            P["wedges"].append((w, sx, sy))
+    lev = empty("safety_lever", root, (1.0, 0, 2.6))
+    box("lever_arm", (0.34, 0.05, 0.05), "amber_paint", bevel=0.01, parent=lev, loc=(0.17, 0, 0))
+    cyl("lever_pin", 0.025, 0.08, "steel", along="y", parent=lev)
+    cyl("lift_rod", 0.012, 2.9, "steel", parent=root, loc=(0.95, -0.1, 1.15))
+    P["lever"] = lev
+    return root, P
+
+# ---------------------------------------------------------------- airplane cabin + plug door (005)
+
+def _flatmat(kind, color, rough, metal=0.0, coat=0.0, bump=None):
+    """Simple cached Principled material for set dressing."""
+    if kind in _cache and _cache[kind].name in bpy.data.materials:
+        return _cache[kind]
+    m, nt, b = _mat("LL_" + kind)
+    b.inputs["Base Color"].default_value = lin(color); b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal; b.inputs["Coat Weight"].default_value = coat
+    if bump:
+        _noise_bump(nt, b, bump[0], bump[1])
+    _cache[kind] = m
+    return m
+
+
+FUS_CZ, FUS_RI, FUS_RO = 1.25, 1.95, 2.05     # fuselage axis height (axis along X), inner/outer skin radius
+DOOR_H, DOOR_A = 0.55, (54.0, 110.0)          # door opening: half width along X; lathe angle range (a = 90 + elevation)
+
+
+def fus_piece(name, r0, r1, h0, h1, a0, sweep, material, parent=None, steps=None, in_frame=False):
+    """Curved skin piece of the fuselage: radius r0..r1, along-axis h0..h1 (world X), lathe angle a0..a0+sweep.
+    Lathe angle a maps to the point at elevation (a - 90) degrees on the +Y side. in_frame: parent already holds the
+    fuselage frame (rotation (0, 90, 0) at the axis); otherwise the piece is placed in world space."""
+    prof = [(r0, h0), (r1, h0), (r1, h1), (r0, h1)]
+    st = steps or max(4, int(sweep / 3))
+    if in_frame:
+        return lathe(name, prof, material, a0=a0, sweep=sweep, steps=st, parent=parent)
+    return lathe(name, prof, material, a0=a0, sweep=sweep, steps=st, parent=parent, loc=(0, 0, FUS_CZ), rot=(0, R(90), 0))
+
+
+def fus_point(r, h, a):
+    """World point on the fuselage frame (h along X, a lathe angle in degrees)."""
+    e = R(a - 90)
+    return Vector((h, r * math.cos(e), FUS_CZ + r * math.sin(e)))
+
+
+def build_airplane_cabin(font_path=None, length=7.0, wing=True):
+    """Narrow-body cabin section, axis along X, floor at z=0, door opening in the +Y wall at x=0 (camera inside at -Y
+    looks at it; outside camera at +Y sees the skin, windows and wing). Returns (root, parts)."""
+    root = empty("cabin")
+    P = {"skin": []}
+    lining = _flatmat("lining", "#CFCAC0", 0.55, bump=(120, 0.03))
+    paint = _flatmat("fus_paint", "#EEF1F5", 0.42, coat=0.2)
+    carpet = _flatmat("carpet", "#18233D", 0.95, bump=(300, 0.4))
+    fabric = _flatmat("fabric", "#0E2A5C", 0.85, bump=(260, 0.25))
+    a0, a1 = DOOR_A
+    L = length
+    # skin: outer paint + inner lining (separate shells so the outside reads glossy and the inside matte)
+    for nm, r0, r1, m in (("skin_out", 2.0, FUS_RO, paint), ("skin_in", FUS_RI, 2.0, lining)):
+        P["skin"].append(fus_piece(nm + "_aft", r0, r1, -L, -DOOR_H, 0, 360, m, root, steps=120))
+        P["skin"].append(fus_piece(nm + "_fwd", r0, r1, DOOR_H, L, 0, 360, m, root, steps=120))
+        P["skin"].append(fus_piece(nm + "_ring", r0, r1, -DOOR_H, DOOR_H, a1, 360 - (a1 - a0), m, root, steps=110))
+    # amber cheat-line stripe on the outside, below the windows (skipping the door)
+    for h0, h1 in ((-L, -DOOR_H - 0.06), (DOOR_H + 0.06, L)):
+        fus_piece("stripe", FUS_RO, FUS_RO + 0.004, h0, h1, 88.5, 2.2, "amber_paint", root, steps=4)
+    # door surround on the outside (thin steel frame band)
+    fus_piece("surround_t", FUS_RO, FUS_RO + 0.006, -DOOR_H - 0.05, DOOR_H + 0.05, a1, 1.6, "steel", root, steps=4)
+    fus_piece("surround_b", FUS_RO, FUS_RO + 0.006, -DOOR_H - 0.05, DOOR_H + 0.05, a0 - 1.6, 1.6, "steel", root, steps=4)
+    for hx in (-1, 1):
+        h0 = DOOR_H if hx > 0 else -DOOR_H - 0.05
+        fus_piece("surround_s", FUS_RO, FUS_RO + 0.006, h0, h0 + 0.05, a0 - 1.6, a1 - a0 + 3.2, "steel", root, steps=20)
+    # floor
+    box("floor", (2 * L, 3.0, 0.12), carpet, parent=root, loc=(0, 0, -0.06))
+    box("aisle", (2 * L, 0.5, 0.005), _flatmat("aisle", "#24314F", 0.9), parent=root, loc=(0, -0.2, 0.003))
+    # windows (+Y side), skipping the door zone
+    win = _flatmat("window", "#9FB8D6", 0.05, coat=1.0)
+    P["windows"] = []
+    for i in range(-8, 9):
+        x = i * 0.53
+        if abs(x) < 1.0:
+            continue
+        p = fus_point(1.935, x, 102)
+        box("win_frame", (0.27, 0.02, 0.37), lining, bevel=0.1, parent=root, loc=p, rot=(R(12), 0, 0))
+        q = fus_point(1.925, x, 102)
+        box("win_shade", (0.2, 0.012, 0.29), "glass_dark", bevel=0.08, parent=root, loc=q, rot=(R(12), 0, 0))
+        o = fus_point(FUS_RO + 0.003, x, 102)
+        P["windows"].append(box("win_out", (0.2, 0.012, 0.29), win, bevel=0.08, parent=root, loc=o, rot=(R(12), 0, 0)))
+    # overhead bins both sides, not above the door
+    for sy in (-1, 1):
+        for x0, x1 in ((-L, -1.15), (1.15, L)):
+            cx, ln = (x0 + x1) / 2, (x1 - x0)
+            box("bin", (ln, 0.55, 0.42), lining, bevel=0.03, parent=root, loc=(cx, sy * 1.28, 2.2), rot=(sy * R(-8), 0, 0))
+            box("bin_edge", (ln, 0.02, 0.02), "white_glow", parent=root, loc=(cx, sy * 1.0, 1.98))
+    box("ceiling_light", (2 * L, 0.5, 0.01), "white_glow", parent=root, loc=(0, 0, 3.12))
+    # seats: 3-abreast blocks on both sides, facing +X, none in the door zone
+    for sy in (-1, 1):
+        for i in range(-7, 8):
+            x = i * 0.8
+            if abs(x) < 1.3:
+                continue
+            for k in range(3):
+                y = sy * (0.42 + k * 0.48)
+                s = empty("seat", root, (x, y, 0))
+                box("cushion", (0.48, 0.44, 0.12), fabric, bevel=0.04, parent=s, loc=(0, 0, 0.45))
+                box("back", (0.1, 0.44, 0.66), fabric, bevel=0.04, parent=s, loc=(-0.24, 0, 0.8), rot=(0, R(-8), 0))
+                box("head", (0.11, 0.36, 0.14), lining, bevel=0.03, parent=s, loc=(-0.27, 0, 1.08), rot=(0, R(-8), 0))
+                box("leg", (0.04, 0.3, 0.38), "dark", parent=s, loc=(0, 0, 0.2))
+    if wing:
+        bm = bmesh.new()                                 # swept, tapered wing on the +Y side, low on the fuselage
+        pts = [(-1.6, 1.7, 0.05), (1.4, 1.7, 0.05), (-1.2, 9.0, 0.55), (-2.4, 9.0, 0.55)]
+        th = [0.16, 0.16, 0.05, 0.05]
+        vt = [bm.verts.new((x, y, z + t / 2)) for (x, y, z), t in zip(pts, th)]
+        vb = [bm.verts.new((x, y, z - t / 2)) for (x, y, z), t in zip(pts, th)]
+        bm.faces.new(vt); bm.faces.new(vb[::-1])
+        for i in range(4):
+            j = (i + 1) % 4
+            bm.faces.new((vt[i], vb[i], vb[j], vt[j]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        P["wing"] = _finish(bm, "wing", paint, smooth_angle=20, parent=root, loc=(-1.8, 0, 0))
+        cyl("engine", 0.48, 1.9, paint, along="x", parent=root, loc=(-2.9, 4.2, -0.35), bevel=0.02)
+        cyl("intake", 0.4, 0.05, "dark", along="x", parent=root, loc=(-1.93, 4.2, -0.35))
+    return root, P
+
+
+def wall_y(z, r=FUS_RI):
+    """Y of the +Y cabin wall at height z for radius r."""
+    return math.sqrt(max(r * r - (z - FUS_CZ) ** 2, 0.0))
+
+
+def build_bolt_receivers(parent=None):
+    """Fixed receivers on the door frame that the lock bolts slide into (world, not part of the door)."""
+    for hx in (-1, 1):
+        for z in (0.5, 1.45):
+            box("bolt_recv", (0.09, 0.075, 0.1), "dark", bevel=0.01, parent=parent, loc=(hx * 0.69, wall_y(z, 1.90) - 0.035, z))
+
+
+def build_plug_door(font_path=None):
+    """Plug door that fills the cabin opening from inside. Bigger than the opening: amber stop lips on the side edges and
+    folding gates at top and bottom. Hierarchy: hinge (world, at the opening's +X edge, rotates about Z) -> move
+    (translation in world axes) -> door. Returns parts dict."""
+    a0, a1 = DOOR_A
+    P = {}
+    hinge = empty("door_hinge", loc=(DOOR_H, 2.0, 0))
+    move = empty("door_move", hinge)
+    world = empty("door_world", move, (-DOOR_H, -2.0, 0))             # world-aligned frame for props
+    frame = empty("door_frame", world, (0, 0, FUS_CZ), (0, 90, 0))   # fuselage (lathe) frame
+    P.update(hinge=hinge, move=move, world=world, frame=frame)
+    paint = _flatmat("fus_paint", "#EEF1F5", 0.42, coat=0.2)
+    lining = _flatmat("lining", "#CFCAC0", 0.55, bump=(120, 0.03))
+    g = 0.012                                                          # gap to the frame
+    P["plug_out"] = fus_piece("plug_out", 2.0, FUS_RO - 0.002, -DOOR_H + g, DOOR_H - g, a0 + 0.4, a1 - a0 - 0.8, paint, frame, in_frame=True)
+    P["plug_in"] = fus_piece("plug_in", 1.90, 2.0, -DOOR_H + g, DOOR_H - g, a0 + 0.4, a1 - a0 - 0.8, lining, frame, in_frame=True)
+    P["lips"] = []
+    for hx in (-1, 1):                                                  # side stops: wider than the opening
+        h0, h1 = (DOOR_H - g, DOOR_H + 0.09) if hx > 0 else (-DOOR_H - 0.09, -DOOR_H + g)
+        P["lips"].append(fus_piece("stop_lip", 1.905, FUS_RI - 0.004, h0, h1, a0 + 3, a1 - a0 - 6, "amber_paint", frame, in_frame=True))
+    P["gates"] = []
+    for k, (ga, sweep, sgn) in enumerate(((a0 - 4.0, 4.4, 1), (a1 - 0.4, 4.4, -1))):
+        edge = a0 + 0.4 if k == 0 else a1 - 0.4                        # hinge line along X at the plug edge
+        e = R(edge)
+        pv = empty("gate_pivot", frame, (1.925 * math.cos(e), 1.925 * math.sin(e), 0))
+        gm = fus_piece("gate", 1.905, FUS_RI - 0.004, -DOOR_H + g + 0.02, DOOR_H - g - 0.02, ga, sweep, "amber_paint", pv, in_frame=True)
+        gm.location = (-1.925 * math.cos(e), -1.925 * math.sin(e), 0)
+        P["gates"].append((pv, sgn, edge))
+    # handle on the lining, world frame; pivot rotates about the wall normal (Y)
+    hp = empty("handle_pivot", world, (0.18, 1.86, 1.12))
+    box("handle_base", (0.16, 0.03, 0.12), "dark", bevel=0.01, parent=world, loc=(0.18, 1.875, 1.12))
+    box("handle_bar", (0.42, 0.045, 0.06), "amber_paint", bevel=0.015, parent=hp, loc=(-0.2, -0.02, 0))
+    box("handle_grip", (0.12, 0.06, 0.075), "rubber", bevel=0.02, parent=hp, loc=(-0.38, -0.03, 0))
+    P["handle"] = hp
+    box("assist_bar", (0.05, 0.05, 0.6), "steel", bevel=0.01, parent=world, loc=(-0.38, 1.84, 1.2))
+    box("viewport", (0.16, 0.02, 0.16), "glass_dark", bevel=0.06, parent=world, loc=(0.0, 1.835, 1.55), rot=(R(-12), 0, 0))
+    text("door_label", "EXIT", 0.11, "amber_soft", font_path, extrude=0.002, parent=world, loc=(0.0, 1.81, 1.78), rot=(R(78), 0, 0))
+    # lock bolts (slide along X into the frame); housings on the lining
+    P["bolts"] = []
+    for hx in (-1, 1):
+        for z in (0.5, 1.45):
+            y = wall_y(z, 1.90) - 0.045
+            box("bolt_house", (0.16, 0.06, 0.09), "dark", bevel=0.01, parent=world, loc=(hx * 0.42, y + 0.01, z))
+            b = cyl("lock_bolt", 0.022, 0.2, "steel", along="x", segs=16, parent=world, loc=(hx * 0.48, y, z))
+            P["bolts"].append((b, hx))
+    return P
+
+
+def set_plug_door(P, inward=0.0, gates=0.0, swing=0.0, handle=0.0, bolts=1.0):
+    """Door state: inward (m toward the cabin), gates 0..1 folded, swing (deg outward about the hinge), handle 0..1 lifted,
+    bolts 0..1 extended into the frame."""
+    P["move"].location = (0, -inward, 0)
+    P["hinge"].rotation_euler = (0, 0, R(swing))
+    for pv, sgn, edge in P["gates"]:
+        pv.rotation_euler = (0, 0, R(sgn * 95 * gates))
+    P["handle"].rotation_euler = (0, R(-38 * handle), 0)
+    for b, hx in P["bolts"]:
+        b.location.x = hx * (0.44 + 0.13 * bolts)
