@@ -584,3 +584,66 @@ def leg_ik(J, side, ankle_world, foot_pitch=0.0, L1=0.37, L2=0.35):
     J["hip_" + side].rotation_euler = (hipr, 0, 0)
     J["knee_" + side].rotation_euler = (knee, 0, 0)
     J["ankle_" + side].rotation_euler = (R(foot_pitch) - hipr - knee, 0, 0)
+
+
+def show(root, visible):
+    """Show/hide an object tree in renders (for cuts between set-ups)."""
+    for o in [root] + list(root.children_recursive):
+        o.hide_render = not visible
+        o.hide_viewport = not visible
+
+
+def set_pose(J, pose, extra=None):
+    """Apply a pose dict (degrees) to Rivet's joints; unspecified joints go to rest. `extra` adds offsets."""
+    P = RIVET_POSES.get(pose, {}) if isinstance(pose, str) else pose
+    for n, j in J.items():
+        r = list(P.get(n, (0, 0, 0)))
+        if extra and n in extra:
+            r = [a + b for a, b in zip(r, extra[n])]
+        j.rotation_euler = tuple(R(a) for a in r)
+
+
+RIVET_POSES.update({
+    "peek": {"chest": (22, 0, -18), "head": (10, 0, -25), "shoulder_R": (-20, -12, 0), "shoulder_L": (-25, 12, 0), "elbow_L": (-60, 0, 0)},
+    "duck": {"chest": (38, 0, 20), "head": (25, 0, 30), "shoulder_R": (-150, -25, 0), "elbow_R": (-115, 0, 0), "shoulder_L": (-150, 25, 0),
+             "elbow_L": (-115, 0, 0), "hip_R": (-35, 0, 0), "knee_R": (60, 0, 0), "hip_L": (-35, 0, 0), "knee_L": (60, 0, 0)},
+    "thumbs": {"shoulder_R": (-70, -20, 0), "elbow_R": (-75, 0, 0), "shoulder_L": (-8, 12, 0), "head": (0, 0, -10)},
+    "side": {"shoulder_R": (-10, -14, 0), "shoulder_L": (-10, 14, 0), "elbow_R": (-20, 0, 0), "elbow_L": (-20, 0, 0), "head": (0, 0, 35)},
+})
+
+
+def build_tire_cage(loc=(0, 0, 0), half_x=0.36, half_y=0.62, height=1.3):
+    """Steel inflation cage (restraining device). The wheel stands inside with its axis along X."""
+    root = empty("cage", loc=loc)
+    box("base", (half_x * 2 + 0.16, half_y * 2 + 0.16, 0.03), "dark", bevel=0.008, parent=root, loc=(0, 0, 0.015))
+    n = 6
+    for i in range(n):
+        y = -half_y + 2 * half_y * i / (n - 1)
+        for sx in (-1, 1):
+            cyl("bar", 0.02, height, "amber_paint", segs=16, parent=root, loc=(sx * half_x, y, height / 2 + 0.03))
+        cyl("top", 0.02, half_x * 2, "amber_paint", segs=16, along="x", parent=root, loc=(0, y, height + 0.03))
+    for sx in (-1, 1):
+        for z in (0.45, 0.9):
+            cyl("rail", 0.016, half_y * 2, "steel", segs=16, along="y", parent=root, loc=(sx * half_x, 0, z))
+    return root
+
+
+def build_hose(points, radius=0.012, material="dark"):
+    """Air hose through world points (bezier), e.g. from a wall regulator to the valve stem."""
+    cu = bpy.data.curves.new("hose", "CURVE")
+    cu.dimensions = "3D"; cu.bevel_depth = radius; cu.bevel_resolution = 4
+    sp = cu.splines.new("BEZIER"); sp.bezier_points.add(len(points) - 1)
+    for bp, p in zip(sp.bezier_points, points):
+        bp.co = p; bp.handle_left_type = bp.handle_right_type = "AUTO"
+    o = link(bpy.data.objects.new("hose", cu)); cu.materials.append(mat(material))
+    return o
+
+
+def danger_strip(loc, length=4.0, width=0.9):
+    """Translucent amber floor strip marking the trajectory (the path a rim part would take)."""
+    m = bpy.data.materials.get("LL_strip")
+    if m is None:
+        m, nt, b = _mat("LL_strip")
+        b.inputs["Base Color"].default_value = lin(AMBER); b.inputs["Emission Color"].default_value = lin(AMBER)
+        b.inputs["Emission Strength"].default_value = 1.5; b.inputs["Alpha"].default_value = 0.45
+    return box("trajectory", (length, width, 0.004), m, loc=loc)

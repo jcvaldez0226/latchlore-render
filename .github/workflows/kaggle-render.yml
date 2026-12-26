@@ -9,7 +9,7 @@ concurrency: kaggle-render
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 230
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 2 }
@@ -28,7 +28,7 @@ jobs:
             python tools/kaggle/make_kernel.py "$f" build/kernel >> "$log" 2>&1 || { echo "KERNEL BUILD FAILED" >> "$log"; continue; }
             id=$(python -c "import json;print(json.load(open('build/kernel/kernel-metadata.json'))['id'])")
             kaggle kernels push -p build/kernel >> "$log" 2>&1 || { echo "PUSH FAILED" >> "$log"; continue; }
-            for i in $(seq 1 200); do
+            for i in $(seq 1 320); do
               sleep 60
               st=$(kaggle kernels status "$id" 2>&1 | tail -1); echo "$(date -u +%H:%M) $st" >> "$log"
               echo "$st" | grep -qiE 'complete|error|cancel' && break
