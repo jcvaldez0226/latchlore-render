@@ -1,0 +1,2 @@
+{"out_name": "001-truck-tire-explodes", "scene": "render-jobs/scenes/001-truck-tire-explodes.py", "fps": 24, "duration": 46.9, "res": [1080, 1920], "samples": 24,
+ "assets": [{"url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_08_1k.hdr", "name": "lab.hdr"}]}
