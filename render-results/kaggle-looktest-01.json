@@ -1,0 +1,32 @@
+{
+  "job": {
+    "out_name": "looktest-01",
+    "scene": "render-jobs/scenes/looktest.py",
+    "res": [
+      1080,
+      1920
+    ],
+    "samples": 48,
+    "stills": [
+      0,
+      1
+    ],
+    "assets": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_08_1k.hdr",
+        "name": "lab.hdr"
+      }
+    ],
+    "run": 4
+  },
+  "gpu": "Tesla T4, 15360 MiB\nTesla T4, 15360 MiB",
+  "assets_ok": [
+    "lab.hdr"
+  ],
+  "blender": "5.3.1",
+  "stills": 2,
+  "frames": 2,
+  "sec_per_frame_first": 8.71,
+  "sec_per_frame_avg": 6.73,
+  "total_s": 37.3
+}

@@ -102,4 +102,183 @@ drwxr-xr-x 5 runner runner 4096 Dec 26 06:01 ..
 ,{"stream_name":"stderr","time":27.219058306,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
 ,{"stream_name":"stderr","time":30.444419962,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
 ,{"stream_name":"stderr","time":31.594945546,"data":"[NbConvertApp] Writing 563669 bytes to __results__.html\n"}
+]kernel written: johnvaldez26/latchlore-render files: ['ll.py', 'scene.py', 'brand/Barlow-SemiBold.ttf', 'brand/BarlowCondensed-SemiBold.ttf', 'brand/Barlow-Regular.ttf', 'brand/BarlowCondensed-ExtraBold.ttf', 'brand/dial-psi.png']
+Kernel version 2 successfully pushed.  Please check progress at https://www.kaggle.com/code/johnvaldez26/latchlore-render
+06:30 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:32 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:33 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:34 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:35 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:36 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:37 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:38 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:39 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:40 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:41 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:42 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:43 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:44 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:45 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:46 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:47 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:48 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:49 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:50 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:51 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:52 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:53 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:54 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:55 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:56 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:57 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:58 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+06:59 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:00 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:01 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:02 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:03 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:04 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:05 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:06 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:07 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:08 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:09 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:10 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:11 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:12 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:13 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:14 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:15 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:16 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:17 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:18 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:19 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:20 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:21 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:22 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:23 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:24 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:25 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:26 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:27 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:28 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:29 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:30 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:31 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:32 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:33 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:34 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:35 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:36 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:37 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:38 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:39 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:40 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:41 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:42 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:43 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:44 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:45 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:46 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:47 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:48 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:49 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:50 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:51 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:52 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:53 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:54 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:55 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:56 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:57 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:58 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+07:59 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+08:00 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+08:01 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+08:02 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+08:03 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+08:04 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+08:05 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+08:06 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+08:07 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+08:08 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+08:09 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+08:10 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+08:11 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+08:12 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+08:13 johnvaldez26/latchlore-render has status "KernelWorkerStatus.COMPLETE"
+Downloading gpu.txt to build/out-kaggle-looktest-01
+  0%|          | 0.00/40.0 [00:00<?, ?B/s]100%|██████████| 40.0/40.0 [00:00<00:00, 209kB/s]
+
+Output file downloaded to build/out-kaggle-looktest-01/gpu.txt
+Downloading result.json to build/out-kaggle-looktest-01
+  0%|          | 0.00/590 [00:00<?, ?B/s]100%|██████████| 590/590 [00:00<00:00, 3.80MB/s]
+
+Output file downloaded to build/out-kaggle-looktest-01/result.json
+Downloading still_00.jpg to build/out-kaggle-looktest-01
+  0%|          | 0.00/257k [00:00<?, ?B/s]100%|██████████| 257k/257k [00:00<00:00, 25.4MB/s]
+
+Output file downloaded to build/out-kaggle-looktest-01/still_00.jpg
+Downloading still_01.jpg to build/out-kaggle-looktest-01
+  0%|          | 0.00/241k [00:00<?, ?B/s]100%|██████████| 241k/241k [00:00<00:00, 34.7MB/s]
+
+Output file downloaded to build/out-kaggle-looktest-01/still_01.jpg
+Kernel log downloaded to build/out-kaggle-looktest-01/latchlore-render.log 
+total 528
+drwxr-xr-x 2 runner runner   4096 Dec 26 08:13 .
+drwxr-xr-x 5 runner runner   4096 Dec 26 08:13 ..
+-rw-r--r-- 1 runner runner     40 Dec 26 08:13 gpu.txt
+-rw-r--r-- 1 runner runner   5021 Dec 26 08:13 latchlore-render.log
+-rw-r--r-- 1 runner runner    590 Dec 26 08:13 result.json
+-rw-r--r-- 1 runner runner 262961 Dec 26 08:13 still_00.jpg
+-rw-r--r-- 1 runner runner 247036 Dec 26 08:13 still_01.jpg
+[{"stream_name":"stderr","time":23.043922118,"data":"ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.\n"}
+,{"stream_name":"stderr","time":23.0439578,"data":"bigframes 2.51.0 requires google-cloud-bigquery-storage\u003c3.0.0,\u003e=2.30.0, which is not installed.\n"}
+,{"stream_name":"stderr","time":23.043964093,"data":"ydata-profiling 4.18.4 requires numpy\u003c2.4,\u003e=1.22, but you have numpy 2.5.5 which is incompatible.\n"}
+,{"stream_name":"stderr","time":23.043968401,"data":"dopamine-rl 4.1.2 requires gym\u003c=0.25.2, but you have gym 0.26.2 which is incompatible.\n"}
+,{"stream_name":"stderr","time":23.043972592,"data":"moviepy 1.0.3 requires decorator\u003c5.0,\u003e=4.0.2, but you have decorator 5.3.1 which is incompatible.\n"}
+,{"stream_name":"stderr","time":23.043976775,"data":"ydf 0.15.0 requires protobuf\u003c7.0.0,\u003e=5.29.1, but you have protobuf 7.36.2 which is incompatible.\n"}
+,{"stream_name":"stderr","time":23.04398071,"data":"numba 0.61.2 requires numpy\u003c2.3,\u003e=1.24, but you have numpy 2.5.5 which is incompatible.\n"}
+,{"stream_name":"stderr","time":23.043984769,"data":"gradio 6.30.0 requires pillow\u003c13.0,\u003e=8.0, but you have pillow 13.0.0 which is incompatible.\n"}
+,{"stream_name":"stdout","time":24.413824995,"data":"00:00.795  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library\n"}
+,{"stream_name":"stdout","time":33.506687194,"data":"00:09.887  render           | Saved: '/kaggle/working/still_00.jpg'\n"}
+,{"stream_name":"stdout","time":38.269765885,"data":"00:14.650  render           | Saved: '/kaggle/working/still_01.jpg'\n"}
+,{"stream_name":"stdout","time":38.270466751,"data":"{\n"}
+,{"stream_name":"stdout","time":38.270483375,"data":"  \"job\": {\n"}
+,{"stream_name":"stdout","time":38.270486723,"data":"    \"out_name\": \"looktest-01\",\n"}
+,{"stream_name":"stdout","time":38.270489202,"data":"    \"scene\": \"render-jobs/scenes/looktest.py\",\n"}
+,{"stream_name":"stdout","time":38.270491698,"data":"    \"res\": [\n"}
+,{"stream_name":"stdout","time":38.270493961,"data":"      1080,\n"}
+,{"stream_name":"stdout","time":38.270496178,"data":"      1920\n"}
+,{"stream_name":"stdout","time":38.270498286,"data":"    ],\n"}
+,{"stream_name":"stdout","time":38.270500416,"data":"    \"samples\": 48,\n"}
+,{"stream_name":"stdout","time":38.270502655,"data":"    \"stills\": [\n"}
+,{"stream_name":"stdout","time":38.270504922,"data":"      0,\n"}
+,{"stream_name":"stdout","time":38.270507084,"data":"      1\n"}
+,{"stream_name":"stdout","time":38.27050918,"data":"    ],\n"}
+,{"stream_name":"stdout","time":38.270511276,"data":"    \"assets\": [\n"}
+,{"stream_name":"stdout","time":38.270513483,"data":"      {\n"}
+,{"stream_name":"stdout","time":38.270515612,"data":"        \"url\": \"https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_08_1k.hdr\",\n"}
+,{"stream_name":"stdout","time":38.270518079,"data":"        \"name\": \"lab.hdr\"\n"}
+,{"stream_name":"stdout","time":38.270520394,"data":"      }\n"}
+,{"stream_name":"stdout","time":38.270522473,"data":"    ],\n"}
+,{"stream_name":"stdout","time":38.270524566,"data":"    \"run\": 4\n"}
+,{"stream_name":"stdout","time":38.270526811,"data":"  },\n"}
+,{"stream_name":"stdout","time":38.270528958,"data":"  \"gpu\": \"Tesla T4, 15360 MiB\\nTesla T4, 15360 MiB\",\n"}
+,{"stream_name":"stdout","time":38.27053131,"data":"  \"assets_ok\": [\n"}
+,{"stream_name":"stdout","time":38.270533499,"data":"    \"lab.hdr\"\n"}
+,{"stream_name":"stdout","time":38.270535648,"data":"  ],\n"}
+,{"stream_name":"stdout","time":38.27054911,"data":"  \"blender\": \"5.3.1\",\n"}
+,{"stream_name":"stdout","time":38.270551589,"data":"  \"stills\": 2,\n"}
+,{"stream_name":"stdout","time":38.270553805,"data":"  \"frames\": 2,\n"}
+,{"stream_name":"stdout","time":38.27055595,"data":"  \"sec_per_frame_first\": 8.71,\n"}
+,{"stream_name":"stdout","time":38.27055816,"data":"  \"sec_per_frame_avg\": 6.73,\n"}
+,{"stream_name":"stdout","time":38.27056036,"data":"  \"total_s\": 37.3\n"}
+,{"stream_name":"stdout","time":38.270943992,"data":"}\n"}
+,{"stream_name":"stderr","time":40.838246812,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":40.838267598,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":41.076280066,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":41.076305641,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":41.972083263,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":42.948239431,"data":"[NbConvertApp] Writing 563722 bytes to __results__.html\n"}
 ]
