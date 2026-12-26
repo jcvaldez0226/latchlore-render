@@ -1,0 +1,19 @@
+{
+ "job": "001-check.json",
+ "type": "check",
+ "ok": true,
+ "services": [
+  [
+   "facebook",
+   "LatchLore"
+  ],
+  [
+   "tiktok",
+   "latchlorehq"
+  ],
+  [
+   "youtube",
+   "LatchLore"
+  ]
+ ]
+}
