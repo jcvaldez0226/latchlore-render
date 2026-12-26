@@ -1,2 +1,20 @@
-{"out_name": "looktest-01", "scene": "render-jobs/scenes/looktest.py", "res": [1080, 1920], "samples": 48, "stills": [0, 1],
- "assets": [{"url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_08_1k.hdr", "name": "lab.hdr"}]}
+{
+ "out_name": "looktest-01",
+ "scene": "render-jobs/scenes/looktest.py",
+ "res": [
+  1080,
+  1920
+ ],
+ "samples": 48,
+ "stills": [
+  0,
+  1
+ ],
+ "assets": [
+  {
+   "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_08_1k.hdr",
+   "name": "lab.hdr"
+  }
+ ],
+ "run": 2
+}
