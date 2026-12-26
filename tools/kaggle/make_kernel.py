@@ -25,7 +25,7 @@ import subprocess, sys, json, time, pathlib, base64, shutil, traceback, urllib.r
 t_all = time.time()
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "bpy", "imageio-ffmpeg"], check=True)
 subprocess.run("nvidia-smi --query-gpu=name,memory.total --format=csv,noheader > /kaggle/working/gpu.txt || true", shell=True)
-W = pathlib.Path("/kaggle/working"); SRC = pathlib.Path("/kaggle/src"); FR = pathlib.Path("/kaggle/frames")
+W = pathlib.Path("/kaggle/working"); SRC = pathlib.Path("/tmp/ll_src"); FR = pathlib.Path("/tmp/ll_frames")   # /kaggle/src is read-only
 for d in (SRC / "brand", SRC / "assets", FR): d.mkdir(parents=True, exist_ok=True)
 for name, b in json.loads({json.dumps(json.dumps(blob))}).items():
     (SRC / name).write_bytes(base64.b64decode(b))
