@@ -1,0 +1,30 @@
+{
+  "job": {
+    "out_name": "001-truck-tire-explodes",
+    "scene": "render-jobs/scenes/001-truck-tire-explodes.py",
+    "fps": 24,
+    "duration": 46.9,
+    "res": [
+      1080,
+      1920
+    ],
+    "samples": 24,
+    "assets": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_08_1k.hdr",
+        "name": "lab.hdr"
+      }
+    ]
+  },
+  "gpu": "Tesla T4, 15360 MiB\nTesla T4, 15360 MiB",
+  "assets_ok": [
+    "lab.hdr"
+  ],
+  "blender": "5.3.1",
+  "mp4": "001-truck-tire-explodes.mp4",
+  "mp4_bytes": 43773426,
+  "frames": 1126,
+  "sec_per_frame_first": 7.34,
+  "sec_per_frame_avg": 2.96,
+  "total_s": 3471.3
+}
