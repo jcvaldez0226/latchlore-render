@@ -1,0 +1,30 @@
+{
+ "job": "002-draft-test.json",
+ "type": "posts",
+ "posts": [
+  {
+   "ref": "002-youtube",
+   "service": "youtube",
+   "http": 200,
+   "ok": true,
+   "status": "draft",
+   "dueAt": null
+  },
+  {
+   "ref": "002-facebook",
+   "service": "facebook",
+   "http": 200,
+   "ok": true,
+   "status": "draft",
+   "dueAt": null
+  },
+  {
+   "ref": "002-tiktok",
+   "service": "tiktok",
+   "http": 200,
+   "ok": true,
+   "status": "draft",
+   "dueAt": null
+  }
+ ]
+}
