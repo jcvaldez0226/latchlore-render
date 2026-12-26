@@ -1,0 +1,260 @@
+kernel written: johnvaldez26/latchlore-render files: ['ll.py', 'scene.py', 'brand/Barlow-SemiBold.ttf', 'brand/BarlowCondensed-SemiBold.ttf', 'brand/Barlow-Regular.ttf', 'brand/BarlowCondensed-ExtraBold.ttf', 'brand/dial-psi.png']
+Kernel version 6 successfully pushed.  Please check progress at https://www.kaggle.com/code/johnvaldez26/latchlore-render
+21:09 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:10 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:11 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:12 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:13 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:14 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:15 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:16 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:17 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:18 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:19 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:20 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:21 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:22 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:23 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:24 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:25 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:26 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:27 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:28 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:29 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:30 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:31 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:32 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:33 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:34 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:35 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:36 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:37 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:38 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:39 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:40 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:41 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:42 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:43 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:44 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:45 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:46 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:47 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:48 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:49 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:50 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:51 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:52 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:53 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:54 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:55 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:56 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:57 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:58 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+21:59 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:00 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:01 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:02 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:03 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:04 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:05 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:06 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:07 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:08 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:09 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:10 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:11 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:12 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:13 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:14 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:15 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:16 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:17 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:18 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:19 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:20 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:21 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:22 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:23 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:24 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:25 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:26 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:27 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:28 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:29 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:30 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:31 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:32 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:33 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:34 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:35 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:36 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:38 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:39 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:40 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:41 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:42 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:43 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:44 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:45 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:46 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:47 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:48 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:49 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:50 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:51 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:52 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:53 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:54 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:55 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:56 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:57 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:58 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+22:59 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:00 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:01 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:02 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:03 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:04 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:05 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:06 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:07 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:08 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:09 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:10 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:11 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:12 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:13 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:14 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:15 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:16 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:17 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:18 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:19 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:20 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:21 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:22 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:23 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:24 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:25 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:26 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:27 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:28 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:29 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:30 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:31 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:32 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:33 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:34 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:35 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:36 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:37 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:38 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:39 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:40 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:41 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:42 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:43 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:44 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:45 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:46 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:47 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:48 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:49 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:50 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:51 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:52 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:53 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:54 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+23:55 johnvaldez26/latchlore-render has status "KernelWorkerStatus.COMPLETE"
+Downloading 004-elevator-cable-snaps.mp4 to build/out-kaggle-004-elevator-cable-snaps
+  0%|          | 0.00/42.1M [00:00<?, ?B/s] 26%|██▌       | 11.0M/42.1M [00:00<00:00, 104MB/s] 50%|████▉     | 21.0M/42.1M [00:00<00:00, 78.4MB/s] 76%|███████▌  | 32.0M/42.1M [00:00<00:00, 91.9MB/s]100%|██████████| 42.1M/42.1M [00:00<00:00, 99.3MB/s]
+
+Output file downloaded to build/out-kaggle-004-elevator-cable-snaps/004-elevator-cable-snaps.mp4
+Downloading gpu.txt to build/out-kaggle-004-elevator-cable-snaps
+  0%|          | 0.00/40.0 [00:00<?, ?B/s]100%|██████████| 40.0/40.0 [00:00<00:00, 311kB/s]
+
+Output file downloaded to build/out-kaggle-004-elevator-cable-snaps/gpu.txt
+Downloading preview_0.jpg to build/out-kaggle-004-elevator-cable-snaps
+  0%|          | 0.00/167k [00:00<?, ?B/s]100%|██████████| 167k/167k [00:00<00:00, 8.93MB/s]
+
+Output file downloaded to build/out-kaggle-004-elevator-cable-snaps/preview_0.jpg
+Downloading preview_1.jpg to build/out-kaggle-004-elevator-cable-snaps
+  0%|          | 0.00/202k [00:00<?, ?B/s]100%|██████████| 202k/202k [00:00<00:00, 10.2MB/s]
+
+Output file downloaded to build/out-kaggle-004-elevator-cable-snaps/preview_1.jpg
+Downloading preview_2.jpg to build/out-kaggle-004-elevator-cable-snaps
+  0%|          | 0.00/163k [00:00<?, ?B/s]100%|██████████| 163k/163k [00:00<00:00, 9.24MB/s]
+
+Output file downloaded to build/out-kaggle-004-elevator-cable-snaps/preview_2.jpg
+Downloading result.json to build/out-kaggle-004-elevator-cable-snaps
+  0%|          | 0.00/658 [00:00<?, ?B/s]100%|██████████| 658/658 [00:00<00:00, 5.39MB/s]
+
+Output file downloaded to build/out-kaggle-004-elevator-cable-snaps/result.json
+Kernel log downloaded to build/out-kaggle-004-elevator-cable-snaps/latchlore-render.log 
+total 43812
+drwxr-xr-x 2 runner runner     4096 Dec 26 23:55 .
+drwxr-xr-x 5 runner runner     4096 Dec 26 23:55 ..
+-rw-r--r-- 1 runner runner 44121631 Dec 26 23:54 004-elevator-cable-snaps.mp4
+-rw-r--r-- 1 runner runner       40 Dec 26 23:54 gpu.txt
+-rw-r--r-- 1 runner runner   174753 Dec 26 23:55 latchlore-render.log
+-rw-r--r-- 1 runner runner   171449 Dec 26 23:54 preview_0.jpg
+-rw-r--r-- 1 runner runner   207017 Dec 26 23:54 preview_1.jpg
+-rw-r--r-- 1 runner runner   167403 Dec 26 23:54 preview_2.jpg
+-rw-r--r-- 1 runner runner      658 Dec 26 23:54 result.json
+213.9kbits/s speed=0.421x    \rframe=  584 fps= 10 q=21.0 size=   24576KiB time=00:00:24.25 bitrate=8302.1kbits/s speed=0.421x    \rframe=  588 fps= 10 q=21.0 size=   24832KiB time=00:00:24.41 bitrate=8331.4kbits/s speed=0.42x    \rframe=  592 fps= 10 q=21.0 size=   25088KiB time=00:00:24.58 bitrate=8360.2kbits/s speed=0.42x    \rframe=  598 fps= 10 q=21.0 size=   25344KiB time=00:00:24.83 bitrate=8360.5kbits/s speed=0.42x    \rframe=  602 fps= 10 q=21.0 size=   25856KiB time=00:00:25.00 bitrate=8472.5kbits/s speed=0.42x    \rframe=  607 fps= 10 q=21.0 size=   26112KiB time=00:00:25.20 bitrate=8485.7kbits/s speed=0.42x    \rframe=  611 fps= 10 q=21.0 size=   26368KiB time=00:00:25.37 bitrate=8512.6kbits/s speed=0.419x    \rframe=  615 fps= 10 q=21.0 size=   26624KiB time=00:00:25.54 bitrate=8539.2kbits/s speed=0.418x    \rframe=  619 fps= 10 q=21.0 size=   26880KiB time=00:00:25.70 bitrate=8565.4kbits/s speed=0.418x    \rframe=  623 fps= 10 q=21.0 size=   27136KiB time=00:00:25.87 bitrate=8591.2kbits/s speed=0.417x    \rframe=  625 fps= 10 q=21.0 size=   27392KiB time=00:00:25.95 bitrate=8644.5kbits/s speed=0.415x    \rframe=  631 fps= 10 q=21.0 size=   27648KiB time=00:00:26.20 bitrate=8642.0kbits/s speed=0.416x    \rframe=  638 fps= 10 q=21.0 size=   28160KiB time=00:00:26.50 bitrate=8705.2kbits/s speed=0.417x    \rframe=  644 fps= 10 q=21.0 size=   28160KiB time=00:00:26.75 bitrate=8623.8kbits/s speed=0.418x    \rframe=  651 fps= 10 q=21.0 size=   28416KiB time=00:00:27.04 bitrate=8608.4kbits/s speed=0.419x    \rframe=  656 fps= 10 q=21.0 size=   28672KiB time=00:00:27.25 bitrate=8619.5kbits/s speed=0.419x    \rframe=  661 fps= 10 q=21.0 size=   28672KiB time=00:00:27.45 bitrate=8554.1kbits/s speed=0.419x    \rframe=  668 fps= 10 q=21.0 size=   28928KiB time=00:00:27.75 bitrate=8539.8kbits/s speed=0.42x    \rframe=  672 fps= 10 q=21.0 size=   28928KiB time=00:00:27.91 bitrate=8488.8kbits/s speed=0.419x    \rframe=  678 fps= 10 q=21.0 size=   29184KiB time=00:00:28.16 bitrate=8487.9kbits/s speed=0.42x    \rframe=  685 fps= 10 q=21.0 size=   29440KiB time=00:00:28.45 bitrate=8474.6kbits/s speed=0.421x    \rframe=  693 fps= 10 q=21.0 size=   29696KiB time=00:00:28.79 bitrate=8449.3kbits/s speed=0.423x    \rframe=  701 fps= 10 q=21.0 size=   29952KiB time=00:00:29.12 bitrate=8424.6kbits/s speed=0.425x    \rframe=  706 fps= 10 q=21.0 size=   29952KiB time=00:00:29.33 bitrate=8364.8kbits/s speed=0.425x    \rframe=  713 fps= 10 q=21.0 size=   30208KiB time=00:00:29.62 bitrate=8353.2kbits/s speed=0.426x    \rframe=  719 fps= 10 q=21.0 size=   30208KiB time=00:00:29.87 bitrate=8283.3kbits/s speed=0.426x    \rframe=  726 fps= 10 q=21.0 size=   30464KiB time=00:00:30.16 bitrate=8272.8kbits/s speed=0.427x    \rframe=  732 fps= 10 q=21.0 size=   30464KiB time=00:00:30.41 bitrate=8204.8kbits/s speed=0.428x    \rframe=  739 fps= 10 q=21.0 size=   30720KiB time=00:00:30.70 bitrate=8195.1kbits/s speed=0.429x    \rframe=  745 fps= 10 q=21.0 size=   30976KiB time=00:00:30.95 bitrate=8196.7kbits/s speed=0.429x    \rframe=  751 fps= 10 q=21.0 size=   30976KiB time=00:00:31.20 bitrate=8131.0kbits/s speed=0.43x    \rframe=  760 fps= 10 q=21.0 size=   31232KiB time=00:00:31.58 bitrate=8100.9kbits/s speed=0.432x    \rframe=  765 fps= 10 q=21.0 size=   31488KiB time=00:00:31.79 bitrate=8113.8kbits/s speed=0.432x    \rframe=  771 fps= 10 q=21.0 size=   31744KiB time=00:00:32.04 bitrate=8115.9kbits/s speed=0.432x    \rframe=  776 fps= 10 q=21.0 size=   31744KiB time=00:00:32.25 bitrate=8063.5kbits/s speed=0.432x    \rframe=  781 fps= 10 q=21.0 size=   32000KiB time=00:00:32.45 bitrate=8076.3kbits/s speed=0.432x    \rframe=  787 fps= 10 q=21.0 size=   32256KiB time=00:00:32.70 bitrate=8078.7kbits/s speed=0.433x    \rframe=  793 fps= 10 q=21.0 size=   32512KiB time=00:00:32.95 bitrate=8081.1kbits/s speed=0.433x    \rframe=  797 fps= 10 q=21.0 size=   32512KiB time=00:00:33.12 bitrate=8040.4kbits/s speed=0.433x    \rframe=  802 fps= 10 q=21.0 size=   32768KiB time=00:00:33.33 bitrate=8053.1kbits/s speed=0.432x    \rframe=  808 fps= 10 q=21.0 size=   33024KiB time=00:00:33.58 bitrate=8055.6kbits/s speed=0.433x    \rframe=  815 fps= 10 q=21.0 size=   33280KiB time=00:00:33.87 bitrate=8048.1kbits/s speed=0.434x    \rframe=  820 fps= 10 q=21.0 size=   33280KiB time=00:00:34.08 bitrate=7998.9kbits/s speed=0.434x    \rframe=  826 fps= 10 q=21.0 size=   33536KiB time=00:00:34.33 bitrate=8001.8kbits/s speed=0.434x    \rframe=  832 fps= 10 q=21.0 size=   33792KiB time=00:00:34.58 bitrate=8004.6kbits/s speed=0.435x    \rframe=  836 fps= 10 q=21.0 size=   34048KiB time=00:00:34.75 bitrate=8026.5kbits/s speed=0.434x    \rframe=  842 fps= 10 q=21.0 size=   34048KiB time=00:00:35.00 bitrate=7969.2kbits/s speed=0.434x    \rframe=  847 fps= 10 q=21.0 size=   34304KiB time=00:00:35.20 bitrate=7981.6kbits/s speed=0.434x    \rframe=  856 fps= 10 q=21.0 size=   34560KiB time=00:00:35.58 bitrate=7956.4kbits/s speed=0.436x    \rframe=  863 fps= 11 q=21.0 size=   34816KiB time=00:00:35.87 bitrate=7950.2kbits/s speed=0.437x    \rframe=  871 fps= 11 q=21.0 size=   35072KiB time=00:00:36.20 bitrate=7934.9kbits/s speed=0.438x    \rframe=  877 fps= 11 q=21.0 size=   35328KiB time=00:00:36.45 bitrate=7938.0kbits/s speed=0.439x    \rframe=  883 fps= 11 q=21.0 size=   35328KiB time=00:00:36.70 bitrate=7884.0kbits/s speed=0.439x    \rframe=  891 fps= 11 q=21.0 size=   35584KiB time=00:00:37.04 bitrate=7869.6kbits/s speed=0.44x    \rframe=  899 fps= 11 q=21.0 size=   35840KiB time=00:00:37.37 bitrate=7855.6kbits/s speed=0.442x    \rframe=  906 fps= 11 q=21.0 size=   36096KiB time=00:00:37.66 bitrate=7850.4kbits/s speed=0.443x    \rframe=  912 fps= 11 q=21.0 size=   36096KiB time=00:00:37.91 bitrate=7798.7kbits/s speed=0.443x    \rframe=  918 fps= 11 q=21.0 size=   36352KiB time=00:00:38.16 bitrate=7802.5kbits/s speed=0.443x    \rframe=  924 fps= 11 q=21.0 size=   36352KiB time=00:00:38.41 bitrate=7751.7kbits/s speed=0.444x    \rframe=  931 fps= 11 q=21.0 size=   36608KiB time=00:00:38.70 bitrate=7747.5kbits/s speed=0.444x    \rframe=  939 fps= 11 q=21.0 size=   36864KiB time=00:00:39.04 bitrate=7735.1kbits/s speed=0.446x    \rframe=  948 fps= 11 q=21.0 size=   37120KiB time=00:00:39.41 bitrate=7714.7kbits/s speed=0.447x    \rframe=  953 fps= 11 q=21.0 size=   37120KiB time=00:00:39.62 bitrate=7674.1kbits/s speed=0.447x    \rframe=  960 fps= 11 q=21.0 size=   37376KiB time=00:00:39.91 bitrate=7670.6kbits/s speed=0.448x    \rframe=  967 fps= 11 q=21.0 size=   37632KiB time=00:00:40.20 bitrate=7667.1kbits/s speed=0.449x    \rframe=  971 fps= 11 q=21.0 size=   37632KiB time=00:00:40.37 bitrate=7635.5kbits/s speed=0.448x    \rframe=  978 fps= 11 q=21.0 size=   37888KiB time=00:00:40.66 bitrate=7632.3kbits/s speed=0.449x    \rframe=  984 fps= 11 q=21.0 size=   38144KiB time=00:00:40.91 bitrate=7636.9kbits/s speed=0.449x    \rframe=  989 fps= 11 q=21.0 size=   38400KiB time=00:00:41.12 bitrate=7649.2kbits/s speed=0.449x    \rframe=  995 fps= 11 q=21.0 size=   38400KiB time=00:00:41.37 bitrate=7603.0kbits/s speed=0.449x    \rframe= 1001 fps= 11 q=21.0 size=   38656KiB time=00:00:41.62 bitrate=7607.7kbits/s speed=0.45x    \rframe= 1007 fps= 11 q=21.0 size=   38912KiB time=00:00:41.87 bitrate=7612.4kbits/s speed=0.45x    \rframe= 1011 fps= 11 q=21.0 size=   38912KiB time=00:00:42.04 bitrate=7582.2kbits/s speed=0.449x    \rframe= 1018 fps= 11 q=21.0 size=   39168KiB time=00:00:42.33 bitrate=7579.5kbits/s speed=0.45x    \rframe= 1023 fps= 11 q=21.0 size=   39424KiB time=00:00:42.54 bitrate=7591.7kbits/s speed=0.45x    \rframe= 1029 fps= 11 q=21.0 size=   39680KiB time=00:00:42.79 bitrate=7596.3kbits/s speed=0.45x    \rframe= 1037 fps= 11 q=21.0 size=   39936KiB time=00:00:43.12 bitrate=7586.2kbits/s speed=0.451x    \rframe= 1041 fps= 11 q=21.0 size=   39936KiB time=00:00:43.29 bitrate=7557.0kbits/s speed=0.45x    \rframe= 1047 fps= 11 q=21.0 size=   40192KiB time=00:00:43.54 bitrate=7561.8kbits/s speed=0.451x    \rframe= 1053 fps= 11 q=21.0 size=   40448KiB time=00:00:43.79 bitrate=7566.5kbits/s speed=0.451x    \rframe= 1057 fps= 11 q=21.0 size=   40448KiB time=00:00:43.95 bitrate=7537.8kbits/s speed=0.45x    \rframe= 1064 fps= 11 q=21.0 size=   40960KiB time=00:00:44.25 bitrate=7582.9kbits/s speed=0.451x    \rframe= 1069 fps= 11 q=21.0 size=   40960KiB time=00:00:44.45 bitrate=7547.4kbits/s speed=0.451x    \rframe= 1075 fps= 11 q=21.0 size=   41472KiB time=00:00:44.70 bitrate=7599.0kbits/s speed=0.451x    \rframe= 1080 fps= 11 q=21.0 size=   41472KiB time=00:00:44.91 bitrate=7563.8kbits/s speed=0.451x    \rframe= 1086 fps= 11 q=21.0 size=   41728KiB time=00:00:45.16 bitrate=7568.3kbits/s speed=0.451x    \rframe= 1094 fps= 11 q=21.0 size=   41984KiB time=00:00:45.50 bitrate=7559.0kbits/s speed=0.452x    \rframe= 1101 fps= 11 q=21.0 size=   42240KiB time=00:00:45.79 bitrate=7556.6kbits/s speed=0.453x    \rframe= 1109 fps= 11 q=21.0 size=   42496KiB time=00:00:46.12 bitrate=7547.5kbits/s speed=0.454x    \rframe= 1115 fps= 11 q=21.0 size=   42752KiB time=00:00:46.37 bitrate=7552.0kbits/s speed=0.454x    \r[out#0/mp4 @ 0x2f1524c0] video:43074KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: 0.032244%\n"}
+,{"stream_name":"stderr","time":3348.089583665,"data":"frame= 1123 fps= 11 q=-1.0 Lsize=   43088KiB time=00:00:46.70 bitrate=7557.0kbits/s speed=0.456x    \n"}
+,{"stream_name":"stderr","time":3348.091898871,"data":"[libx264 @ 0x2f1541c0] frame I:17    Avg QP:11.09  size:106755\n"}
+,{"stream_name":"stderr","time":3348.091920432,"data":"[libx264 @ 0x2f1541c0] frame P:361   Avg QP:14.71  size: 56815\n"}
+,{"stream_name":"stderr","time":3348.091926004,"data":"[libx264 @ 0x2f1541c0] frame B:745   Avg QP:15.16  size: 29237\n"}
+,{"stream_name":"stderr","time":3348.091930241,"data":"[libx264 @ 0x2f1541c0] consecutive B-frames:  8.3%  6.8%  9.1% 75.9%\n"}
+,{"stream_name":"stderr","time":3348.09193444,"data":"[libx264 @ 0x2f1541c0] mb I  I16..4: 11.9% 76.7% 11.4%\n"}
+,{"stream_name":"stderr","time":3348.091938541,"data":"[libx264 @ 0x2f1541c0] mb P  I16..4:  6.4% 38.7%  3.7%  P16..4: 24.8% 13.2%  4.8%  0.0%  0.0%    skip: 8.4%\n"}
+,{"stream_name":"stderr","time":3348.091943225,"data":"[libx264 @ 0x2f1541c0] mb B  I16..4:  1.6%  9.6%  0.4%  B16..8: 33.4% 16.4%  2.6%  direct: 6.7%  skip:29.2%  L0:49.0% L1:42.6% BI: 8.3%\n"}
+,{"stream_name":"stderr","time":3348.091947697,"data":"[libx264 @ 0x2f1541c0] 8x8 transform intra:80.2% inter:79.4%\n"}
+,{"stream_name":"stderr","time":3348.091951755,"data":"[libx264 @ 0x2f1541c0] coded y,uvDC,uvAC intra: 57.0% 31.2% 8.9% inter: 20.3% 18.4% 2.0%\n"}
+,{"stream_name":"stderr","time":3348.091955348,"data":"[libx264 @ 0x2f1541c0] i16 v,h,dc,p: 27% 17% 10% 47%\n"}
+,{"stream_name":"stderr","time":3348.091959062,"data":"[libx264 @ 0x2f1541c0] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu: 25% 17% 38%  3%  4%  3%  4%  3%  3%\n"}
+,{"stream_name":"stderr","time":3348.091963088,"data":"[libx264 @ 0x2f1541c0] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 36% 20% 18%  4%  7%  5%  5%  3%  2%\n"}
+,{"stream_name":"stderr","time":3348.091975406,"data":"[libx264 @ 0x2f1541c0] i8c dc,h,v,p: 66% 14% 17%  4%\n"}
+,{"stream_name":"stderr","time":3348.091978999,"data":"[libx264 @ 0x2f1541c0] Weighted P-Frames: Y:1.1% UV:0.0%\n"}
+,{"stream_name":"stderr","time":3348.091982751,"data":"[libx264 @ 0x2f1541c0] ref P L0: 55.8%  4.7% 25.6% 13.9%  0.1%\n"}
+,{"stream_name":"stderr","time":3348.091989462,"data":"[libx264 @ 0x2f1541c0] ref B L0: 78.0% 17.6%  4.4%\n"}
+,{"stream_name":"stderr","time":3348.091994442,"data":"[libx264 @ 0x2f1541c0] ref B L1: 92.0%  8.0%\n"}
+,{"stream_name":"stderr","time":3348.091998413,"data":"[libx264 @ 0x2f1541c0] kb/s:7540.95\n"}
+,{"stream_name":"stdout","time":3348.105819429,"data":"{\n"}
+,{"stream_name":"stdout","time":3348.105840626,"data":"  \"job\": {\n"}
+,{"stream_name":"stdout","time":3348.105845874,"data":"    \"out_name\": \"004-elevator-cable-snaps\",\n"}
+,{"stream_name":"stdout","time":3348.105853147,"data":"    \"scene\": \"render-jobs/scenes/004-elevator-cable-snaps.py\",\n"}
+,{"stream_name":"stdout","time":3348.105857168,"data":"    \"fps\": 24,\n"}
+,{"stream_name":"stdout","time":3348.105860814,"data":"    \"duration\": 46.8,\n"}
+,{"stream_name":"stdout","time":3348.105864641,"data":"    \"res\": [\n"}
+,{"stream_name":"stdout","time":3348.105868209,"data":"      1080,\n"}
+,{"stream_name":"stdout","time":3348.10587175,"data":"      1920\n"}
+,{"stream_name":"stdout","time":3348.105875681,"data":"    ],\n"}
+,{"stream_name":"stdout","time":3348.105879581,"data":"    \"samples\": 24,\n"}
+,{"stream_name":"stdout","time":3348.105883247,"data":"    \"assets\": [\n"}
+,{"stream_name":"stdout","time":3348.105886922,"data":"      {\n"}
+,{"stream_name":"stdout","time":3348.10589052,"data":"        \"url\": \"https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_08_1k.hdr\",\n"}
+,{"stream_name":"stdout","time":3348.10589462,"data":"        \"name\": \"lab.hdr\"\n"}
+,{"stream_name":"stdout","time":3348.105905001,"data":"      }\n"}
+,{"stream_name":"stdout","time":3348.105908001,"data":"    ]\n"}
+,{"stream_name":"stdout","time":3348.10591037,"data":"  },\n"}
+,{"stream_name":"stdout","time":3348.105912814,"data":"  \"gpu\": \"Tesla T4, 15360 MiB\\nTesla T4, 15360 MiB\",\n"}
+,{"stream_name":"stdout","time":3348.105915548,"data":"  \"assets_ok\": [\n"}
+,{"stream_name":"stdout","time":3348.105918204,"data":"    \"lab.hdr\"\n"}
+,{"stream_name":"stdout","time":3348.105920648,"data":"  ],\n"}
+,{"stream_name":"stdout","time":3348.10592301,"data":"  \"blender\": \"5.3.1\",\n"}
+,{"stream_name":"stdout","time":3348.105925505,"data":"  \"mp4\": \"004-elevator-cable-snaps.mp4\",\n"}
+,{"stream_name":"stdout","time":3348.10592814,"data":"  \"mp4_bytes\": 44121631,\n"}
+,{"stream_name":"stdout","time":3348.105930647,"data":"  \"frames\": 1123,\n"}
+,{"stream_name":"stdout","time":3348.105933054,"data":"  \"sec_per_frame_first\": 7.51,\n"}
+,{"stream_name":"stdout","time":3348.105935499,"data":"  \"sec_per_frame_avg\": 2.85,\n"}
+,{"stream_name":"stdout","time":3348.105938097,"data":"  \"total_s\": 3347.3\n"}
+,{"stream_name":"stdout","time":3348.105940591,"data":"}\n"}
+,{"stream_name":"stderr","time":3350.804442856,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":3350.804481796,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":3351.012218545,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":3351.012263881,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":3351.869158351,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":3352.847535493,"data":"[NbConvertApp] Writing 636556 bytes to __results__.html\n"}
+]
