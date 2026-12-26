@@ -1,0 +1,64 @@
+name: Kaggle GPU render (free)
+on:
+  push:
+    branches: [main]
+    paths: ['render-jobs/kaggle-*.json']
+permissions:
+  contents: write
+concurrency: kaggle-render
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 230
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q "kaggle>=1.8" six
+      - name: Render on Kaggle GPU
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          mkdir -p render-results build/media
+          for f in $(git diff --name-only HEAD~1 HEAD -- 'render-jobs/kaggle-*.json'); do
+            [ -f "$f" ] || continue
+            n=$(basename "$f" .json); log="render-results/$n.log"
+            [ -n "$KAGGLE_API_TOKEN" ] || { echo "KAGGLE_API_TOKEN secret is missing" > "$log"; continue; }
+            python tools/kaggle/make_kernel.py "$f" build/kernel >> "$log" 2>&1 || { echo "KERNEL BUILD FAILED" >> "$log"; continue; }
+            id=$(python -c "import json;print(json.load(open('build/kernel/kernel-metadata.json'))['id'])")
+            kaggle kernels push -p build/kernel >> "$log" 2>&1 || { echo "PUSH FAILED" >> "$log"; continue; }
+            for i in $(seq 1 200); do
+              sleep 60
+              st=$(kaggle kernels status "$id" 2>&1 | tail -1); echo "$(date -u +%H:%M) $st" >> "$log"
+              echo "$st" | grep -qiE 'complete|error|cancel' && break
+            done
+            mkdir -p "build/out-$n"; kaggle kernels output "$id" -p "build/out-$n" >> "$log" 2>&1 || true
+            cp "build/out-$n/result.json" "render-results/$n.json" 2>/dev/null || true
+            for j in build/out-$n/*.jpg build/out-$n/*.mp4; do [ -f "$j" ] && cp "$j" "build/media/${n}__$(basename "$j")"; done
+            ls -la build/out-$n >> "$log" 2>&1 || true
+            tail -c 15000 "build/out-$n/"*.log >> "$log" 2>/dev/null || true
+          done
+      - name: Save logs and results to main
+        if: always()
+        run: |
+          mkdir -p /tmp/rr && cp -r render-results/. /tmp/rr/ 2>/dev/null || true
+          git config user.name "latchlore-render-bot"; git config user.email "latchlore-render-bot@users.noreply.github.com"
+          for t in 1 2 3; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            mkdir -p render-results && cp -r /tmp/rr/. render-results/
+            git add render-results
+            git commit -qm "Kaggle render results $(date -u +%F_%H%M)" || break
+            git push -q origin HEAD:main && break
+            sleep 5
+          done
+      - name: Publish media to the renders branch (single commit, no history)
+        if: always()
+        run: |
+          ls build/media/* >/dev/null 2>&1 || exit 0
+          # The cloud workspace cannot reach the Actions API, so MP4s and stills travel over git:
+          # one orphan commit on `renders`, force-pushed each run, so the repo never accumulates video history.
+          rm -rf /tmp/media && cp -r build/media /tmp/media
+          git checkout -q --orphan renders-tmp && git rm -rfq --cached . && git clean -fdxq
+          cp /tmp/media/* . && git add -f . && git commit -qm "renders $(date -u +%F_%H%M)"
+          git push -qf origin HEAD:renders

@@ -1,0 +1,586 @@
+"""LatchLore Blender library: materials, primitives, Rivet (host), Latch Lab (home base), props, render setup.
+Pure bpy/bmesh, no bpy.ops, so it runs headless on Kaggle (GPU) and in the cloud workspace (CPU preview).
+Units are meters, Z is up, the camera looks toward +Y and Rivet faces -Y."""
+import bpy, bmesh, math, os, glob
+from mathutils import Vector, Matrix, Euler
+
+R = math.radians
+
+
+def lin(hexstr, a=1.0):
+    """sRGB hex -> linear RGBA."""
+    h = hexstr.lstrip("#")
+    c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return tuple(((v / 12.92) if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4) for v in c) + (a,)
+
+
+NAVY, DEEP, AMBER, STEEL, WHITE, CYAN = "#061E46", "#000B1B", "#F59E0B", "#B8BEC7", "#F0F3F7", "#3FD0FF"
+
+# ---------------------------------------------------------------- scene / render
+
+def reset():
+    for coll in (bpy.data.objects, bpy.data.meshes, bpy.data.curves, bpy.data.materials, bpy.data.lights,
+                 bpy.data.cameras, bpy.data.images, bpy.data.worlds):
+        for b in list(coll):
+            coll.remove(b)
+    return bpy.context.scene
+
+
+def link(o):
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def setup_render(scene, w=1080, h=1920, samples=24, gpu=False, exposure=0.0):
+    scene.render.engine = "CYCLES"
+    c = scene.cycles
+    c.samples = samples
+    c.use_adaptive_sampling = True
+    c.adaptive_threshold = 0.05
+    c.use_denoising = True
+    c.denoiser = "OPENIMAGEDENOISE"
+    c.max_bounces = 4
+    c.diffuse_bounces = 2
+    c.glossy_bounces = 3
+    c.transmission_bounces = 3
+    c.transparent_max_bounces = 6
+    if gpu:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        for t in ("OPTIX", "CUDA"):
+            try:
+                prefs.compute_device_type = t
+                prefs.get_devices()
+                for d in prefs.devices:
+                    d.use = d.type != "CPU"
+                c.device = "GPU"
+                break
+            except Exception:
+                pass
+    scene.render.resolution_x, scene.render.resolution_y = w, h
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    try:
+        scene.view_settings.view_transform = "AgX"
+        scene.view_settings.look = "AgX - Medium High Contrast"
+    except Exception:
+        pass
+    scene.view_settings.exposure = exposure
+
+
+def world_hdri(scene, name="interior", strength=0.5, rot=0.0, path=None):
+    """Bundled Blender studio-light HDRIs for previews; pass `path` to a CC0 Poly Haven .hdr on Kaggle."""
+    if path is None:
+        hits = glob.glob(os.path.join(os.path.dirname(bpy.__file__), "..", "..", "..", "datafiles", "studiolights", "world", name + ".exr"))
+        hits = hits or glob.glob(f"/usr/**/datafiles/studiolights/world/{name}.exr", recursive=True)
+        path = hits[0]
+    w = bpy.data.worlds.new("world")
+    try:
+        w.use_nodes = True
+    except Exception:
+        pass
+    nt = w.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputWorld")
+    bg = nt.nodes.new("ShaderNodeBackground")
+    env = nt.nodes.new("ShaderNodeTexEnvironment")
+    env.image = bpy.data.images.load(path)
+    mp = nt.nodes.new("ShaderNodeMapping")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp.inputs["Rotation"].default_value = (0, 0, rot)
+    nt.links.new(tc.outputs["Generated"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], env.inputs["Vector"])
+    nt.links.new(env.outputs["Color"], bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = strength
+    nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
+    scene.world = w
+
+
+def camera(scene, loc, target, lens=50, fstop=None, focus=None):
+    cam = bpy.data.cameras.new("cam")
+    cam.lens = lens
+    cam.sensor_fit = "VERTICAL"
+    cam.sensor_height = 36
+    o = link(bpy.data.objects.new("cam", cam))
+    o.location = loc
+    o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    if fstop:
+        cam.dof.use_dof = True
+        cam.dof.aperture_fstop = fstop
+        cam.dof.focus_distance = (Vector(focus or target) - Vector(loc)).length
+    scene.camera = o
+    return o
+
+
+def area(name, loc, target, size, power, color=(1, 1, 1), size_y=None):
+    l = bpy.data.lights.new(name, "AREA")
+    l.energy, l.color, l.size = power, color, size
+    if size_y:
+        l.shape, l.size_y = "RECTANGLE", size_y
+    o = link(bpy.data.objects.new(name, l))
+    o.location = loc
+    o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    return o
+
+# ---------------------------------------------------------------- materials
+
+def _mat(name):
+    m = bpy.data.materials.new(name)
+    try:
+        m.use_nodes = True
+    except Exception:
+        pass
+    nt = m.node_tree
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    return m, nt, b
+
+
+def _noise_bump(nt, b, scale, strength, stretch=(1, 1, 1), rough=None, detail=6):
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = stretch
+    nz = nt.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = scale
+    nz.inputs["Detail"].default_value = detail
+    bp = nt.nodes.new("ShaderNodeBump")
+    bp.inputs["Strength"].default_value = strength
+    bp.inputs["Distance"].default_value = 0.01
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], nz.inputs["Vector"])
+    nt.links.new(nz.outputs["Fac"], bp.inputs["Height"])
+    nt.links.new(bp.outputs["Normal"], b.inputs["Normal"])
+    if rough:
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = rough
+        nt.links.new(nz.outputs["Fac"], mr.inputs["Value"])
+        nt.links.new(mr.outputs["Result"], b.inputs["Roughness"])
+    return nz
+
+
+_cache = {}
+
+
+def mat(kind):
+    if kind in _cache and _cache[kind].name in bpy.data.materials:
+        return _cache[kind]
+    m, nt, b = _mat("LL_" + kind)
+    I = b.inputs
+    if kind == "steel":            # brushed steel: stretched noise drives roughness + fine bump
+        I["Base Color"].default_value = lin("#C4C9D1"); I["Metallic"].default_value = 1
+        I["Anisotropic"].default_value = 0.5
+        _noise_bump(nt, b, 60, 0.06, stretch=(1, 1, 40), rough=(0.22, 0.42))
+    elif kind == "dark":           # dark anodized joints / frames
+        I["Base Color"].default_value = lin("#1B1F26"); I["Metallic"].default_value = 1
+        _noise_bump(nt, b, 90, 0.05, rough=(0.35, 0.5))
+    elif kind == "rubber":
+        I["Base Color"].default_value = lin("#050506"); I["Specular IOR Level"].default_value = 0.25
+        _noise_bump(nt, b, 220, 0.25, rough=(0.78, 0.95))
+    elif kind == "navy":           # painted panel with clear coat
+        I["Base Color"].default_value = lin(NAVY); I["Roughness"].default_value = 0.35
+        I["Coat Weight"].default_value = 0.6; I["Coat Roughness"].default_value = 0.1
+        _noise_bump(nt, b, 400, 0.02)
+    elif kind == "wall":
+        I["Base Color"].default_value = lin("#06235A"); I["Roughness"].default_value = 0.55
+        _noise_bump(nt, b, 30, 0.08, rough=(0.45, 0.7))
+    elif kind == "amber_paint":
+        I["Base Color"].default_value = lin(AMBER); I["Roughness"].default_value = 0.4
+        I["Coat Weight"].default_value = 0.4
+    elif kind == "white":
+        I["Base Color"].default_value = lin(WHITE); I["Roughness"].default_value = 0.45
+    elif kind == "glass_dark":     # Rivet's face plate
+        I["Base Color"].default_value = lin("#04070D"); I["Roughness"].default_value = 0.08
+        I["Coat Weight"].default_value = 1.0
+    elif kind == "concrete":       # sealed shop floor
+        nz = _noise_bump(nt, b, 3.5, 0.12, rough=(0.25, 0.6), detail=10)
+        cr = nt.nodes.new("ShaderNodeValToRGB")
+        cr.color_ramp.elements[0].color = lin("#1E2228"); cr.color_ramp.elements[1].color = lin("#3E444D")
+        nt.links.new(nz.outputs["Fac"], cr.inputs["Fac"]); nt.links.new(cr.outputs["Color"], I["Base Color"])
+    elif kind == "plate":          # dark steel floor plate
+        I["Base Color"].default_value = lin("#2A2E35"); I["Metallic"].default_value = 1
+        _noise_bump(nt, b, 14, 0.5, rough=(0.3, 0.6))
+    elif kind in ("amber_glow", "amber_soft", "cyan_glow", "white_glow"):
+        col = {"amber_glow": AMBER, "amber_soft": AMBER, "cyan_glow": CYAN, "white_glow": WHITE}[kind]
+        I["Base Color"].default_value = lin(col); I["Emission Color"].default_value = lin(col)
+        I["Emission Strength"].default_value = {"amber_glow": 10, "amber_soft": 6, "cyan_glow": 4, "white_glow": 5}[kind]
+    elif kind == "air":            # pressurised air in a cutaway
+        I["Base Color"].default_value = lin("#1D7FB3"); I["Emission Color"].default_value = lin(CYAN)
+        I["Emission Strength"].default_value = 0.6; I["Roughness"].default_value = 0.6
+    elif kind in ("xray", "xray_dim"):           # hologram: bright fresnel rim, see-through body
+        nt.nodes.remove(b)
+        out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+        lw = nt.nodes.new("ShaderNodeLayerWeight"); lw.inputs["Blend"].default_value = 0.22
+        em = nt.nodes.new("ShaderNodeEmission"); em.inputs["Color"].default_value = lin(CYAN); em.inputs["Strength"].default_value = 1.8 if kind == "xray" else 0.35
+        tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mx = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(lw.outputs["Facing"], mx.inputs["Fac"])
+        nt.links.new(tr.outputs["BSDF"], mx.inputs[1]); nt.links.new(em.outputs["Emission"], mx.inputs[2])
+        nt.links.new(mx.outputs["Shader"], out.inputs["Surface"])
+    _cache[kind] = m
+    return m
+
+# ---------------------------------------------------------------- primitives
+
+def _finish(bm, name, material, smooth_angle=40, parent=None, loc=(0, 0, 0), rot=(0, 0, 0)):
+    for f in bm.faces:
+        f.smooth = True
+    for e in bm.edges:
+        if len(e.link_faces) == 2:
+            e.smooth = e.calc_face_angle(0) < R(smooth_angle)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me); bm.free()
+    o = link(bpy.data.objects.new(name, me))
+    if material:
+        me.materials.append(mat(material) if isinstance(material, str) else material)
+    o.parent, o.location, o.rotation_euler = parent, loc, rot
+    return o
+
+
+def box(name, size, material, bevel=0.0, **kw):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    bmesh.ops.scale(bm, vec=size, verts=bm.verts)
+    o = _finish(bm, name, material, **kw)
+    if bevel:
+        md = o.modifiers.new("bevel", "BEVEL"); md.width = bevel; md.segments = 4; md.limit_method = "ANGLE"
+    return o
+
+
+def cyl(name, r, length, material, r2=None, segs=40, along="z", origin="center", bevel=0.0, **kw):
+    """Cylinder/cone. origin='top' hangs it below the origin (for limbs)."""
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=segs, radius1=r, radius2=r if r2 is None else r2, depth=length)
+    if origin == "top":
+        bmesh.ops.translate(bm, vec=(0, 0, -length / 2), verts=bm.verts)
+    if along == "x":
+        bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(R(90), 3, "Y"), verts=bm.verts)
+    elif along == "y":
+        bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(R(90), 3, "X"), verts=bm.verts)
+    o = _finish(bm, name, material, **kw)
+    if bevel:
+        md = o.modifiers.new("bevel", "BEVEL"); md.width = bevel; md.segments = 3; md.limit_method = "ANGLE"
+    return o
+
+
+def ball(name, r, material, scale=(1, 1, 1), **kw):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=20, radius=r)
+    bmesh.ops.scale(bm, vec=scale, verts=bm.verts)
+    return _finish(bm, name, material, smooth_angle=180, **kw)
+
+
+def torus(name, R_, r, material, segs=64, rs=14, along="z", **kw):
+    bm = bmesh.new()
+    rings = []
+    for i in range(segs):
+        a = 2 * math.pi * i / segs
+        rings.append([bm.verts.new(((R_ + r * math.cos(b)) * math.cos(a), (R_ + r * math.cos(b)) * math.sin(a), r * math.sin(b)))
+                      for b in (2 * math.pi * j / rs for j in range(rs))])
+    for i in range(segs):
+        for j in range(rs):
+            bm.faces.new((rings[i][j], rings[(i + 1) % segs][j], rings[(i + 1) % segs][(j + 1) % rs], rings[i][(j + 1) % rs]))
+    if along == "x":
+        bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(R(90), 3, "Y"), verts=bm.verts)
+    elif along == "y":
+        bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(R(90), 3, "X"), verts=bm.verts)
+    return _finish(bm, name, material, smooth_angle=180, **kw)
+
+
+def lathe(name, profile, material, a0=0.0, sweep=360.0, steps=120, **kw):
+    """Revolve a closed (radius, z) profile around Z. With sweep < 360 the two cut faces are capped (cutaways)."""
+    bm = bmesh.new()
+    full = sweep >= 359.9
+    n = steps if full else steps + 1
+    rings = []
+    for i in range(n):
+        a = R(a0 + sweep * i / steps)
+        rings.append([bm.verts.new((r * math.cos(a), r * math.sin(a), z)) for r, z in profile])
+    m = len(profile)
+    for i in range(n - 1 if not full else n):
+        nx = (i + 1) % n
+        for j in range(m):
+            bm.faces.new((rings[i][j], rings[i][(j + 1) % m], rings[nx][(j + 1) % m], rings[nx][j]))
+    if not full:
+        f0 = bm.faces.new(rings[0][::-1]); f1 = bm.faces.new(rings[-1])
+        bmesh.ops.triangulate(bm, faces=[f0, f1], ngon_method="EAR_CLIP")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _finish(bm, name, material, smooth_angle=35, **kw)
+
+
+def empty(name, parent=None, loc=(0, 0, 0), rot=(0, 0, 0)):
+    o = link(bpy.data.objects.new(name, None))
+    o.empty_display_size = 0.05
+    o.parent, o.location, o.rotation_euler = parent, loc, tuple(R(a) for a in rot)
+    return o
+
+
+def text(name, body, size, material, font_path=None, extrude=0.01, align="CENTER", **kw):
+    cu = bpy.data.curves.new(name, "FONT")
+    cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y = body, size, extrude, align, "CENTER"
+    if font_path and os.path.exists(font_path):
+        cu.font = bpy.data.fonts.load(font_path, check_existing=True)
+    o = link(bpy.data.objects.new(name, cu))
+    cu.materials.append(mat(material))
+    o.parent = kw.get("parent"); o.location = kw.get("loc", (0, 0, 0)); o.rotation_euler = kw.get("rot", (0, 0, 0))
+    return o
+
+
+def arrow(name, start, end, material="white_glow", r=0.006, head=0.03, parent=None):
+    s, e = Vector(start), Vector(end)
+    d = e - s
+    L = d.length
+    root = link(bpy.data.objects.new(name, None))
+    root.parent, root.location = parent, s
+    root.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    cyl(name + "_s", r, L - head, material, segs=12, parent=root, loc=(0, 0, (L - head) / 2))
+    cyl(name + "_h", r * 2.8, head, material, r2=0.0, segs=16, parent=root, loc=(0, 0, L - head / 2))
+    return root
+
+# ---------------------------------------------------------------- Rivet, the host
+
+RIVET_POSES = {
+    "stand": {},
+    "wave": {"shoulder_R": (0, -125, 0), "elbow_R": (0, -45, 0), "shoulder_L": (-12, 14, 0), "elbow_L": (-25, 0, 0), "head": (0, -8, 8)},
+    "present": {"shoulder_R": (-35, -62, 0), "elbow_R": (-30, -10, 0), "shoulder_L": (-8, 12, 0), "elbow_L": (-70, 0, 0), "head": (4, 0, -22)},
+    "pedal": {"hip_R": (-62, 0, 0), "knee_R": (70, 0, 0), "ankle_R": (-22, 0, 0), "shoulder_L": (-10, 10, 0), "shoulder_R": (-10, -10, 0), "head": (20, 0, 0)},
+    "shrug": {"shoulder_R": (0, -40, 0), "elbow_R": (-110, 0, 30), "shoulder_L": (0, 40, 0), "elbow_L": (-110, 0, -30), "head": (0, 10, 0)},
+}
+
+
+def build_rivet(pose="stand", loc=(0, 0, 0), rot_z=0.0, font_path=None):
+    """Brushed-steel crash-test robot, ~1.63 m. Returns (root, joints). R = screen-right arm (+X)."""
+    P = dict(RIVET_POSES.get(pose, {})) if isinstance(pose, str) else dict(pose)
+    root = empty("rivet", loc=loc, rot=(0, 0, rot_z))
+    J = {}
+
+    def joint(n, parent, at):
+        J[n] = empty("j_" + n, parent, at, P.get(n, (0, 0, 0)))
+        return J[n]
+
+    def ring(parent, r, along="z", at=(0, 0, 0)):
+        torus("ring", r, 0.011, "amber_glow", along=along, parent=parent, loc=at)
+
+    # pelvis, waist, torso
+    box("pelvis", (0.30, 0.19, 0.15), "dark", bevel=0.04, parent=root, loc=(0, 0, 0.86))
+    cyl("waist", 0.075, 0.08, "dark", parent=root, loc=(0, 0, 0.965))
+    torus("waist_ring", 0.078, 0.009, "amber_glow", parent=root, loc=(0, 0, 0.965))
+    chest = joint("chest", root, (0, 0, 1.0))
+    box("torso", (0.42, 0.24, 0.38), "steel", bevel=0.07, parent=chest, loc=(0, 0, 0.19))
+    box("panel", (0.24, 0.02, 0.20), "navy", bevel=0.02, parent=chest, loc=(0, -0.118, 0.21))
+    text("L", "L", 0.17, "amber_glow", font_path, extrude=0.004, parent=chest, loc=(0.004, -0.131, 0.21), rot=(R(90), 0, 0))
+    for sx in (-1, 1):
+        cyl("bolt", 0.012, 0.012, "dark", along="y", parent=chest, loc=(sx * 0.165, -0.118, 0.34))
+    # head
+    cyl("neck", 0.042, 0.07, "dark", parent=chest, loc=(0, 0, 0.405))
+    head = joint("head", chest, (0, 0, 0.44))
+    box("skull", (0.27, 0.23, 0.22), "steel", bevel=0.085, parent=head, loc=(0, 0, 0.12))
+    box("face", (0.215, 0.03, 0.15), "glass_dark", bevel=0.045, parent=head, loc=(0, -0.106, 0.122))
+    cyl("eye", 0.043, 0.012, "amber_glow", along="y", parent=head, loc=(0, -0.122, 0.125))
+    torus("eye_ring", 0.055, 0.008, "steel", along="y", parent=head, loc=(0, -0.124, 0.125))
+    for sx in (-1, 1):
+        cyl("ear", 0.045, 0.03, "dark", along="x", parent=head, loc=(sx * 0.14, 0, 0.12), bevel=0.006)
+        torus("ear_ring", 0.03, 0.007, "amber_glow", along="x", parent=head, loc=(sx * 0.157, 0, 0.12))
+    cyl("antenna", 0.006, 0.09, "dark", parent=head, loc=(0.07, 0.02, 0.27))
+    ball("antenna_tip", 0.014, "amber_glow", parent=head, loc=(0.07, 0.02, 0.32))
+    # arms
+    for side, sx in (("R", 1), ("L", -1)):
+        sh = joint("shoulder_" + side, chest, (sx * 0.262, 0, 0.30))
+        ball("shoulder", 0.072, "dark", parent=sh)
+        ring(sh, 0.066, along="x", at=(sx * 0.03, 0, 0))
+        cyl("upper", 0.04, 0.27, "steel", origin="top", parent=sh, loc=(0, 0, -0.03), bevel=0.008)
+        el = joint("elbow_" + side, sh, (0, 0, -0.31))
+        ball("elbow", 0.05, "dark", parent=el)
+        cyl("fore", 0.036, 0.25, "steel", r2=0.046, origin="top", parent=el, loc=(0, 0, -0.03), bevel=0.008)
+        torus("wrist_ring", 0.047, 0.008, "amber_glow", parent=el, loc=(0, 0, -0.285))
+        wr = joint("wrist_" + side, el, (0, 0, -0.30))
+        box("palm", (0.075, 0.045, 0.085), "dark", bevel=0.018, parent=wr, loc=(0, 0, -0.045))
+        for k in range(3):
+            box("finger", (0.02, 0.03, 0.06), "dark", bevel=0.008, parent=wr, loc=((k - 1) * 0.026, 0, -0.11))
+        box("thumb", (0.022, 0.03, 0.05), "dark", bevel=0.008, parent=wr, loc=(-sx * 0.05, -0.005, -0.05), rot=(0, sx * R(30), 0))
+    # legs
+    for side, sx in (("R", 1), ("L", -1)):
+        hip = joint("hip_" + side, root, (sx * 0.105, 0, 0.80))
+        ball("hip", 0.065, "dark", parent=hip)
+        cyl("thigh", 0.055, 0.31, "steel", r2=0.062, origin="top", parent=hip, loc=(0, 0, -0.035), bevel=0.01)
+        kn = joint("knee_" + side, hip, (0, 0, -0.37))
+        ball("knee", 0.058, "dark", parent=kn)
+        ring(kn, 0.052, along="x", at=(0, 0, 0))
+        cyl("shin", 0.044, 0.29, "steel", r2=0.054, origin="top", parent=kn, loc=(0, 0, -0.035), bevel=0.01)
+        an = joint("ankle_" + side, kn, (0, 0, -0.35))
+        ball("ankle", 0.045, "dark", parent=an)
+        box("foot_top", (0.12, 0.25, 0.055), "steel", bevel=0.025, parent=an, loc=(0, -0.045, -0.035))
+        box("sole", (0.128, 0.265, 0.03), "rubber", bevel=0.012, parent=an, loc=(0, -0.045, -0.068))
+    return root, J
+
+# ---------------------------------------------------------------- Latch Lab (home base)
+
+def build_latch_lab(font_path=None, sign=True):
+    """Navy workshop-lab with steel trim, amber light strips and the ring emblem. ~9 m wide, back wall at y=3.4."""
+    root = empty("latch_lab")
+    box("floor", (16, 16, 0.1), "concrete", parent=root, loc=(0, 0, -0.05))
+    box("back", (16, 0.2, 5), "wall", parent=root, loc=(0, 3.5, 2.5))
+    box("left", (0.2, 16, 5), "wall", parent=root, loc=(-4.6, 0, 2.5))
+    box("right", (0.2, 16, 5), "wall", parent=root, loc=(4.6, 0, 2.5))
+    for i in range(-3, 4):                                        # steel pilasters
+        box("pil", (0.10, 0.08, 5), "steel", bevel=0.01, parent=root, loc=(i * 1.3, 3.37, 2.5))
+    box("skirt", (16, 0.06, 0.5), "dark", parent=root, loc=(0, 3.38, 0.25))
+    box("led_low", (9.2, 0.03, 0.035), "amber_glow", parent=root, loc=(0, 3.34, 0.52))
+    box("led_high", (9.2, 0.03, 0.035), "amber_glow", parent=root, loc=(0, 3.34, 3.2))
+    # ring emblem on the wall (echoes the logo)
+    torus("emblem", 0.62, 0.07, "steel", along="y", parent=root, loc=(0, 3.3, 1.75))
+    torus("emblem_glow", 0.60, 0.03, "amber_glow", along="y", parent=root, loc=(0, 3.37, 1.75))
+    if sign:
+        text("sign", "LATCH LAB", 0.46, "amber_soft", font_path, extrude=0.02, parent=root, loc=(0, 3.29, 2.78), rot=(R(90), 0, 0))
+    # workbench (screen right) and shelf (screen left)
+    bench = empty("bench", root, (2.6, 2.7, 0))
+    box("top", (1.9, 0.7, 0.06), "steel", bevel=0.01, parent=bench, loc=(0, 0, 0.92))
+    box("drawers", (1.8, 0.62, 0.5), "navy", bevel=0.015, parent=bench, loc=(0, 0, 0.62))
+    for x in (-0.6, 0, 0.6):
+        box("handle", (0.3, 0.02, 0.025), "steel", parent=bench, loc=(x, -0.33, 0.7))
+    for x in (-0.88, 0.88):
+        for y in (-0.3, 0.3):
+            box("leg", (0.06, 0.06, 0.9), "dark", parent=bench, loc=(x, y, 0.45))
+    cyl("can", 0.07, 0.2, "amber_paint", parent=bench, loc=(-0.6, 0.1, 1.05), bevel=0.01)
+    box("case", (0.4, 0.28, 0.16), "dark", bevel=0.02, parent=bench, loc=(0.35, 0.05, 1.03))
+    torus("spare_ring", 0.16, 0.025, "steel", parent=bench, loc=(-0.15, -0.1, 0.975))
+    shelf = empty("shelf", root, (-3.2, 3.0, 0))
+    for z in (0.5, 1.2, 1.9):
+        box("board", (1.6, 0.5, 0.04), "steel", parent=shelf, loc=(0, 0, z))
+    for x in (-0.78, 0.78):
+        for y in (-0.22, 0.22):
+            box("post", (0.05, 0.05, 2.3), "dark", parent=shelf, loc=(x, y, 1.15))
+    for i, (x, z, m) in enumerate([(-0.45, 0.68, "navy"), (0.3, 0.66, "dark"), (-0.2, 1.38, "dark"), (0.45, 1.4, "navy"), (-0.4, 2.08, "amber_paint")]):
+        box("crate", (0.5, 0.38, 0.3 if i % 2 else 0.26), m, bevel=0.02, parent=shelf, loc=(x, 0, z))
+    return root
+
+
+def lab_lights(key_target=(0, 0, 1.1), key_power=420):
+    area("key", (-2.6, -3.4, 3.4), key_target, 2.2, key_power, (1.0, 0.95, 0.88))
+    area("fill", (3.2, -3.0, 1.8), key_target, 3.0, key_power * 0.3, (0.75, 0.85, 1.0))
+    area("rim", (2.2, 2.6, 3.2), key_target, 1.2, key_power * 0.9, (1.0, 0.72, 0.35))
+    area("top", (0, 0.5, 4.6), (0, 0.5, 0), 5.0, key_power * 0.3, (0.9, 0.95, 1.0))
+
+# ---------------------------------------------------------------- props
+
+TIRE_PROFILE = [(0.290, -0.110), (0.330, -0.135), (0.400, -0.150), (0.465, -0.143), (0.505, -0.128), (0.520, -0.105),
+                (0.524, 0.0), (0.520, 0.105), (0.505, 0.128), (0.465, 0.143), (0.400, 0.150), (0.330, 0.135), (0.290, 0.110),
+                (0.300, 0.086), (0.335, 0.108), (0.400, 0.124), (0.460, 0.116), (0.488, 0.100), (0.497, 0.075),
+                (0.497, -0.075), (0.488, -0.100), (0.460, -0.116), (0.400, -0.124), (0.335, -0.108), (0.300, -0.086)]
+RIM_PROFILE = [(0.318, -0.128), (0.318, -0.114), (0.292, -0.110), (0.287, -0.062), (0.262, -0.042), (0.262, 0.022),
+               (0.287, 0.052), (0.292, 0.110), (0.318, 0.114), (0.318, 0.128), (0.276, 0.128), (0.276, 0.072),
+               (0.100, 0.072), (0.100, 0.044), (0.247, 0.044), (0.247, -0.052), (0.272, -0.078), (0.276, -0.128)]
+AIR_PROFILE = [(0.292, -0.084), (0.335, -0.106), (0.400, -0.122), (0.460, -0.114), (0.486, -0.099), (0.495, -0.075),
+               (0.495, 0.075), (0.486, 0.099), (0.460, 0.114), (0.400, 0.122), (0.335, 0.106), (0.292, 0.084),
+               (0.289, 0.050), (0.264, 0.022), (0.264, -0.042), (0.289, -0.062)]
+
+
+def build_wheel(cutaway=True, xray=False, loc=(0, 0, 0.95), wedge=180.0, arrows=True):
+    """Truck wheel, axis along world X. With cutaway the wedge facing the camera (-Y, up) is removed
+    and the air cavity shows pressure arrows. Returns (root, anchors) with world-space callout anchors."""
+    root = empty("wheel", loc=loc, rot=(0, 90, 0))          # local Z -> world X
+    a0, sweep = (270 + wedge / 2, 360 - wedge) if cutaway else (0, 360)   # wedge opens toward the camera (-Y)
+    tm, rm = ("xray_dim", "xray") if xray else ("rubber", "steel")
+    lathe("tire", TIRE_PROFILE, tm, a0, sweep, parent=root)
+    lathe("rim", RIM_PROFILE, rm, a0, sweep, parent=root)
+    ringp = [(0.322 + 0.013 * math.cos(2 * math.pi * k / 12), -0.131 + 0.013 * math.sin(2 * math.pi * k / 12)) for k in range(12)]
+    lathe("lock_ring", ringp, "amber_glow" if xray else "amber_paint", a0, sweep, parent=root)
+    cyl("hub", 0.10, 0.12, "xray" if xray else "dark", parent=root, loc=(0, 0, 0.04), bevel=0.01)
+    for i in range(8):
+        a = 2 * math.pi * i / 8
+        cyl("lug", 0.014, 0.03, "xray" if xray else "steel", segs=6, parent=root, loc=(0.17 * math.cos(a), 0.17 * math.sin(a), 0.085))
+    anchors = {}
+    if cutaway and not xray:
+        lathe("air", AIR_PROFILE, "air", a0 + 0.15, sweep - 0.3, parent=root)
+        if arrows:
+            for th, sgn in ((a0 + sweep, 1), (a0, -1)):       # the two cut faces
+                t = R(th)
+                er = Vector((math.cos(t), math.sin(t), 0)); ez = Vector((0, 0, 1))
+                n = Vector((-math.sin(t), math.cos(t), 0)) * sgn
+                c = er * 0.395
+                for k in range(6):
+                    b = 2 * math.pi * (k + 0.5) / 6
+                    d = er * math.cos(b) + ez * math.sin(b)
+                    reach = 0.072 if abs(math.sin(b)) > 0.6 else 0.088
+                    arrow("press", c + d * 0.02 + n * 0.008, c + d * reach + n * 0.008, parent=root, r=0.006, head=0.03)
+        t = R(a0 + sweep)
+        er = Vector((math.cos(t), math.sin(t), 0))
+        bpy.context.view_layer.update()
+        mw = root.matrix_world
+        anchors = {"air": mw @ (er * 0.395), "tire": mw @ (er * 0.515 + Vector((0, 0, 0.06))),
+                   "rim": mw @ (er * 0.27), "lock_ring": mw @ (er * 0.322 + Vector((0, 0, -0.131)))}
+    return root, anchors
+
+
+def build_wheel_stand(loc=(0, 0, 0)):
+    root = empty("stand", loc=loc)
+    cyl("axle", 0.035, 0.9, "dark", along="x", parent=root, loc=(0, 0, 0.95))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            o = cyl("leg", 0.022, 1.02, "steel", parent=root, loc=(sx * 0.40, sy * 0.17, 0.48))
+            o.rotation_euler = (R(-20) * sy, 0, 0)
+        box("foot", (0.08, 0.75, 0.03), "dark", bevel=0.008, parent=root, loc=(sx * 0.40, 0, 0.015))
+    return root
+
+
+def build_gauge(dial_png, loc, value=0.62, scale=1.0, face=(0, 0, 0)):
+    """Round pressure gauge facing -Y. `value` 0..1 sweeps the needle over 270 degrees."""
+    root = empty("gauge", loc=loc, rot=face)
+    root.scale = (scale,) * 3
+    cyl("body", 0.105, 0.05, "steel", along="y", parent=root, loc=(0, 0.02, 0), bevel=0.008)
+    torus("bezel", 0.10, 0.012, "steel", along="y", parent=root, loc=(0, -0.006, 0))
+    m, nt, b = _mat("LL_dial")
+    tx = nt.nodes.new("ShaderNodeTexImage"); tx.image = bpy.data.images.load(dial_png)
+    nt.links.new(tx.outputs["Color"], b.inputs["Base Color"]); nt.links.new(tx.outputs["Color"], b.inputs["Emission Color"])
+    b.inputs["Emission Strength"].default_value = 1.0; b.inputs["Roughness"].default_value = 0.7; b.inputs["Specular IOR Level"].default_value = 0.15
+    bm = bmesh.new()
+    vs = [bm.verts.new((0.094 * math.cos(t), 0, 0.094 * math.sin(t))) for t in (2 * math.pi * i / 48 for i in range(48))]
+    f = bm.faces.new(vs); uv = bm.loops.layers.uv.new()
+    for l in f.loops:
+        l[uv].uv = (0.5 + l.vert.co.x / 0.188, 0.5 + l.vert.co.z / 0.188)
+    bm.normal_update()
+    if f.normal.y > 0:
+        f.normal_flip()
+    d = _finish(bm, "dial", m, parent=root, loc=(0, -0.006, 0))
+    piv = empty("needle_pivot", root, (0, -0.012, 0), (0, -135 + 270 * value, 0))
+    box("needle", (0.008, 0.004, 0.085), "amber_glow", parent=piv, loc=(0, 0, 0.032))
+    cyl("cap", 0.012, 0.008, "dark", along="y", parent=root, loc=(0, -0.014, 0))
+    cyl("stem", 0.016, 0.16, "steel", parent=root, loc=(0, 0.02, -0.18))
+    return root
+
+
+def build_pedal(loc=(0, 0, 0), press=0.0):
+    """Floor pedal hinged at the heel (dead-man / brake style). press 0..1."""
+    root = empty("pedal", loc=loc)
+    box("base", (0.22, 0.40, 0.02), "dark", bevel=0.005, parent=root, loc=(0, 0, 0.01))
+    cyl("hinge", 0.018, 0.2, "steel", along="x", parent=root, loc=(0, 0.16, 0.035))
+    piv = empty("pedal_pivot", root, (0, 0.16, 0.035), (-(24 - 20 * press), 0, 0))
+    box("plate", (0.17, 0.34, 0.014), "steel", bevel=0.004, parent=piv, loc=(0, -0.17, 0.012))
+    for i in range(7):
+        box("rib", (0.15, 0.016, 0.008), "rubber", bevel=0.003, parent=piv, loc=(0, -0.05 - i * 0.04, 0.023))
+    cyl("spring", 0.02, 0.09 - 0.05 * press, "amber_paint", parent=root, loc=(0, -0.08, 0.06 - 0.02 * press))
+    return root
+
+
+def project(scene, points):
+    """World points -> pixel coordinates in the render (for 2D callouts and captions)."""
+    from bpy_extras.object_utils import world_to_camera_view
+    bpy.context.view_layer.update()
+    w, h = scene.render.resolution_x, scene.render.resolution_y
+    out = {}
+    for k, p in points.items():
+        v = world_to_camera_view(scene, scene.camera, Vector(p))
+        out[k] = [round(v.x * w), round((1 - v.y) * h)]
+    return out
+
+
+def leg_ik(J, side, ankle_world, foot_pitch=0.0, L1=0.37, L2=0.35):
+    """Pose one leg (sagittal plane) so the ankle lands on a world point; foot_pitch in degrees."""
+    bpy.context.view_layer.update()
+    hip = J["hip_" + side].matrix_world.translation
+    dy, dz = ankle_world[1] - hip.y, ankle_world[2] - hip.z
+    d = min(math.hypot(dy, dz), L1 + L2 - 1e-4)
+    phi_t = math.atan2(dy, -dz)
+    alpha = math.acos((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))
+    knee = math.pi - math.acos((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2))
+    hipr = phi_t - alpha
+    J["hip_" + side].rotation_euler = (hipr, 0, 0)
+    J["knee_" + side].rotation_euler = (knee, 0, 0)
+    J["ankle_" + side].rotation_euler = (R(foot_pitch) - hipr - knee, 0, 0)
