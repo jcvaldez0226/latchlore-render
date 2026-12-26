@@ -1,0 +1,43 @@
+{
+ "type": "posts",
+ "posts": [
+  {
+   "ref": "002-youtube",
+   "service": "youtube",
+   "text": "Your car's Park gear is held by one small steel finger called the parking pawl. So what happens if you shove the shifter into Park on the highway? The pawl is built to bounce off the spinning gear instead of locking the wheels, and many newer cars simply refuse and drop into Neutral. Still, don't try it: the grinding can chip the pawl, and then Park might not hold your car on a hill.\n\nDid you know your car had a parking pawl? Tell us in the comments.\n\n#shorts #howitworks #cars #transmission #engineering #carfacts",
+   "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/002-park-at-60/park-at-60.mp4",
+   "draft": true,
+   "metadata": {
+    "youtube": {
+     "title": "What if you shift into Park at 60 mph? #shorts",
+     "categoryId": "27",
+     "madeForKids": false
+    }
+   }
+  },
+  {
+   "ref": "002-facebook",
+   "service": "facebook",
+   "text": "What if you shift into Park at 60 mph? Your car's Park gear relies on one small steel finger, the parking pawl, and it's designed to bounce off a spinning gear instead of locking your wheels. Many newer cars just refuse and slip into Neutral. Did you know this was inside your car? \ud83d\udc47 #howitworks #cars #carfacts #engineering #transmission",
+   "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/002-park-at-60/park-at-60.mp4",
+   "draft": true,
+   "metadata": {
+    "facebook": {
+     "type": "reel"
+    }
+   }
+  },
+  {
+   "ref": "002-tiktok",
+   "service": "tiktok",
+   "text": "What happens if you shift into Park at 60 mph? \ud83d\ude97 Meet the parking pawl, the tiny steel finger that says no at speed. Would you ever try it? #howitworks #cars #carfacts #engineering #fyp",
+   "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/002-park-at-60/park-at-60.mp4",
+   "draft": true,
+   "metadata": {
+    "tiktok": {
+     "isAiGenerated": true
+    }
+   }
+  }
+ ]
+}
