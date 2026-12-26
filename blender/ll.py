@@ -1136,3 +1136,207 @@ def set_plug_door(P, inward=0.0, gates=0.0, swing=0.0, handle=0.0, bolts=1.0):
     P["handle"].rotation_euler = (0, R(-38 * handle), 0)
     for b, hx in P["bolts"]:
         b.location.x = hx * (0.44 + 0.13 * bolts)
+
+# ---------------------------------------------------------------- garage + sectional door + springs (006)
+
+def helix(name, R_, r, x0, x1, turns, material, segs=14, rs=8, parent=None, loc=(0, 0, 0)):
+    """Coil spring along X from x0 to x1 (local), coil radius R_, wire radius r. Close-wound when pitch ~ 2r."""
+    bm = bmesh.new()
+    n = max(int(turns * segs), 2)
+    rings = []
+    for i in range(n + 1):
+        u = i / n; a = 2 * math.pi * turns * u
+        c = Vector((x0 + (x1 - x0) * u, R_ * math.cos(a), R_ * math.sin(a)))
+        tng = Vector(((x1 - x0) / (2 * math.pi * turns), -R_ * math.sin(a), R_ * math.cos(a))).normalized()
+        nrm = Vector((0, math.cos(a), math.sin(a)))
+        bn = tng.cross(nrm).normalized()
+        rings.append([bm.verts.new(c + r * (math.cos(b) * nrm + math.sin(b) * bn)) for b in (2 * math.pi * j / rs for j in range(rs))])
+    for i in range(n):
+        for j in range(rs):
+            bm.faces.new((rings[i][j], rings[i][(j + 1) % rs], rings[i + 1][(j + 1) % rs], rings[i + 1][j]))
+    for ring in (rings[0], rings[-1][::-1]):
+        bm.faces.new(ring[::-1] if ring is rings[0] else ring)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _finish(bm, name, material, smooth_angle=180, parent=parent, loc=loc)
+
+
+GD_Y0, GD_HV, GD_R, GD_W = 2.0, 2.15, 0.38, 2.8       # door plane y, opening height, track radius, opening width
+GD_TB = (GD_Y0 - 0.10, 2.66)                          # torsion bar (y, z)
+
+
+def gd_path(s):
+    """Door track centreline (y, z) at arc length s from the floor."""
+    y0 = GD_Y0 - 0.05
+    if s <= GD_HV:
+        return y0, s
+    q = math.pi * GD_R / 2
+    if s <= GD_HV + q:
+        a = (s - GD_HV) / GD_R
+        return y0 - GD_R + GD_R * math.cos(a), GD_HV + GD_R * math.sin(a)
+    return y0 - GD_R - (s - GD_HV - q), GD_HV + GD_R
+
+
+def build_garage(font_path=None):
+    """One-car garage seen from inside (camera at -Y looking +Y at the door). Door opening x=+-1.4, z 0..2.15 in the
+    front wall at y=2.0; ceiling 3.0; side walls x=+-3; driveway outside. Returns root."""
+    root = empty("garage")
+    drywall = _flatmat("drywall", "#2E3748", 0.8, bump=(40, 0.05))
+    ceil = _flatmat("ceiling_paint", "#47505F", 0.85, bump=(40, 0.04))
+    trim = _flatmat("trim_wood", "#8A6A48", 0.6, bump=(25, 0.1))
+    box("floor", (6.2, 8.0, 0.1), "concrete", parent=root, loc=(0, -1.0, -0.05))
+    box("drive", (6.0, 10.0, 0.1), "concrete", parent=root, loc=(0, 7.1, -0.06))
+    box("lawn_l", (20, 12, 0.1), _flatmat("lawn", "#3E5A2A", 0.9, bump=(80, 0.3)), parent=root, loc=(-13, 8, -0.07))
+    box("lawn_r", (20, 12, 0.1), _flatmat("lawn", "#3E5A2A", 0.9, bump=(80, 0.3)), parent=root, loc=(13, 8, -0.07))
+    hw = GD_W / 2
+    box("front_l", (3.0 - hw, 0.2, 3.0), drywall, parent=root, loc=(-(3.0 + hw) / 2, GD_Y0 + 0.1, 1.5))
+    box("front_r", (3.0 - hw, 0.2, 3.0), drywall, parent=root, loc=((3.0 + hw) / 2, GD_Y0 + 0.1, 1.5))
+    box("header", (GD_W, 0.2, 3.0 - GD_HV), drywall, parent=root, loc=(0, GD_Y0 + 0.1, (3.0 + GD_HV) / 2))
+    for sx in (-1, 1):
+        box("jamb", (0.05, 0.06, GD_HV + 0.05), trim, parent=root, loc=(sx * (hw + 0.025), GD_Y0 - 0.02, (GD_HV + 0.05) / 2))
+        box("side", (0.2, 8.0, 3.0), drywall, parent=root, loc=(sx * 3.1, -1.0, 1.5))
+    box("head_trim", (GD_W + 0.1, 0.06, 0.05), trim, parent=root, loc=(0, GD_Y0 - 0.02, GD_HV + 0.025))
+    box("back", (6.2, 0.2, 3.0), drywall, parent=root, loc=(0, -5.0, 1.5))
+    for sx in (-1, 1):
+        box("led", (0.03, 6.5, 0.035), "amber_glow", parent=root, loc=(sx * 2.98, -1.6, 2.9))
+    box("ceiling", (6.2, 8.0, 0.1), ceil, parent=root, loc=(0, -1.0, 3.05))
+    # tracks: vertical, curve, horizontal (angle steel), plus hangers to the ceiling
+    for sx in (-1, 1):
+        x = sx * (hw + 0.06)
+        box("vtrack", (0.05, 0.035, GD_HV), "steel", parent=root, loc=(x, GD_Y0 - 0.05, GD_HV / 2))
+        for k in range(8):
+            s0 = GD_HV + math.pi * GD_R / 2 * k / 8; s1 = GD_HV + math.pi * GD_R / 2 * (k + 1) / 8
+            (ya, za), (yb, zb) = gd_path(s0), gd_path(s1)
+            ln = math.hypot(yb - ya, zb - za)
+            box("ctrack", (0.05, 0.035, ln * 1.08), "steel", parent=root, loc=(x, (ya + yb) / 2, (za + zb) / 2),
+                rot=(math.atan2(-(yb - ya), zb - za), 0, 0))
+        yh0 = GD_Y0 - 0.05 - GD_R
+        box("htrack", (0.05, 2.6, 0.035), "steel", parent=root, loc=(x, yh0 - 1.3, GD_HV + GD_R))
+        box("hanger", (0.04, 0.04, 3.0 - GD_HV - GD_R), "dark", parent=root, loc=(x, yh0 - 2.55, (3.0 + GD_HV + GD_R) / 2))
+    # set dressing: workbench + pegboard (left wall), shelf with bins (right), ceiling light, wall button
+    bench = empty("g_bench", root, (-2.6, -0.8, 0))
+    box("top", (0.7, 1.8, 0.05), trim, parent=bench, loc=(0, 0, 0.9))
+    box("cab", (0.62, 1.7, 0.6), "navy", bevel=0.01, parent=bench, loc=(0, 0, 0.55))
+    box("peg", (0.02, 1.8, 1.0), _flatmat("pegboard", "#A88B63", 0.8, bump=(120, 0.2)), parent=bench, loc=(-0.38, 0, 1.6))
+    for k, (y, z) in enumerate([(-0.6, 1.8), (-0.2, 1.5), (0.3, 1.9), (0.6, 1.45)]):
+        box("tool", (0.03, 0.05, 0.28), "dark" if k % 2 else "steel", parent=bench, loc=(-0.35, y, z))
+    shelf = empty("g_shelf", root, (2.7, -1.5, 0))
+    for z in (0.4, 1.1, 1.8):
+        box("board", (0.5, 1.6, 0.04), "steel", parent=shelf, loc=(0, 0, z))
+    for y in (-0.78, 0.78):
+        box("post", (0.04, 0.04, 2.0), "dark", parent=shelf, loc=(-0.23, y, 1.0)); box("post", (0.04, 0.04, 2.0), "dark", parent=shelf, loc=(0.23, y, 1.0))
+    for k, (y, z, m) in enumerate([(-0.4, 0.57, "amber_paint"), (0.35, 0.57, "navy"), (-0.3, 1.27, "dark"), (0.4, 1.27, "amber_paint"), (0.0, 1.97, "navy")]):
+        box("bin", (0.42, 0.5, 0.3), m, bevel=0.02, parent=shelf, loc=(0, y, z))
+    box("light", (0.9, 0.25, 0.04), "white_glow", parent=root, loc=(0, -1.2, 2.98))
+    box("button", (0.08, 0.03, 0.12), "white", bevel=0.005, parent=root, loc=(-2.0, GD_Y0 - 0.01, 1.4))
+    return root
+
+
+def build_sectional_door(font_path=None, panels=4):
+    """Four-panel sectional door riding the garage tracks, torsion spring assembly above the header (bar, drums,
+    centre bracket, one spring in two halves for the snap), lift cables, bottom brackets.
+    Returns parts dict; drive with set_sectional_door()."""
+    P = {"panels": [], "h": GD_HV / panels}
+    door = _flatmat("door_paint", "#D8D4CC", 0.42, coat=0.3, bump=(300, 0.02))
+    h = P["h"]
+    for i in range(panels):
+        pv = empty("panel_%d" % i)
+        box("skin", (GD_W, 0.04, h * 0.985), door, parent=pv, loc=(0, 0, h / 2))
+        for z in (0.25, 0.75):
+            box("rib", (GD_W - 0.1, 0.012, 0.03), door, parent=pv, loc=(0, -0.026, h * z))
+        for x in (-1.35, -0.45, 0.45, 1.35):
+            box("hinge", (0.06, 0.02, 0.1), "steel", parent=pv, loc=(x, -0.03, 0.02))
+        for sx in (-1, 1):
+            cyl("roller", 0.025, 0.03, "dark", along="x", parent=pv, loc=(sx * (GD_W / 2 + 0.03), 0, 0.06))
+        if i == 0:
+            box("handle", (0.16, 0.035, 0.03), "dark", bevel=0.005, parent=pv, loc=(-0.45, -0.05, 0.3))
+            box("seal", (GD_W, 0.05, 0.02), "rubber", parent=pv, loc=(0, 0, 0.0))
+            for sx in (-1, 1):
+                box("bbracket", (0.06, 0.04, 0.12), "amber_paint", parent=pv, loc=(sx * (GD_W / 2 - 0.03), -0.035, 0.07))
+        P["panels"].append(pv)
+    ty, tz = GD_TB
+    P["torsion"] = tor = empty("torsion", loc=(0, ty, tz))
+    cyl("bar", 0.0127, GD_W + 0.2, "steel", along="x", parent=tor)
+    box("center_bracket", (0.06, 0.12, 0.2), "dark", parent=tor, loc=(0, 0.06, 0.0))
+    for sx in (-1, 1):
+        box("end_bracket", (0.05, 0.12, 0.2), "dark", parent=tor, loc=(sx * (GD_W / 2 + 0.1), 0.06, 0.0))
+    P["drums"] = []
+    for sx in (-1, 1):
+        d = empty("drum", tor, (sx * (GD_W / 2 + 0.02), 0, 0))
+        cyl("drum_body", 0.055, 0.06, "dark", along="x", parent=d, segs=32)
+        box("drum_mark", (0.062, 0.01, 0.02), "amber_glow", parent=d, loc=(0, 0, 0.052))
+        P["drums"].append(d)
+    # spring: right of the centre bracket, stationary cone at x=0.05, winding cone at x=0.95; two halves for the snap
+    cyl("stat_cone", 0.04, 0.06, "dark", along="x", parent=tor, loc=(0.06, 0, 0))
+    P["spring_a"] = helix("spring_a", 0.046, 0.0068, 0.09, 0.52, 31, "dark", parent=tor)
+    P["spring_b_piv"] = sb = empty("spring_b_piv", tor, (0.52, 0, 0))
+    P["spring_b"] = helix("spring_b", 0.046, 0.0068, 0.0, 0.43, 31, "dark", parent=sb)
+    P["wcone"] = wc = empty("wcone", tor, (0.97, 0, 0))
+    cyl("wind_cone", 0.042, 0.07, "amber_paint", along="x", parent=wc, segs=24)
+    for k in range(4):
+        a = math.pi / 2 * k
+        cyl("wind_hole", 0.008, 0.02, "rubber", along="y", parent=wc, loc=(0, 0.037 * math.cos(a), 0.037 * math.sin(a)),
+            rot=(a, 0, 0))
+    # winding bars (shown only in the "pros" shot)
+    P["bars"] = []
+    for k, a in enumerate((R(-20), R(70))):
+        b = empty("wbar", wc, (0, 0, 0), (math.degrees(a), 0, 0))
+        cyl("wbar_rod", 0.0065, 0.45, "steel", parent=b, loc=(0, 0, -0.26))
+        P["bars"].append(b)
+    P["clamp"] = clamp = empty("clamp", loc=(GD_W / 2 + 0.06, GD_Y0 - 0.09, 0.95))
+    box("clamp_jaw", (0.08, 0.05, 0.06), "dark", parent=clamp)
+    box("clamp_grip", (0.03, 0.18, 0.03), "amber_paint", parent=clamp, loc=(0, -0.1, -0.01))
+    # cables (unit cylinders, oriented per frame)
+    P["cables"] = [cyl("cable", 0.0035, 1.0, "steel", segs=8) for _ in (0, 1)]
+    return P
+
+
+def _place_seg(o, a, b):
+    a, b = Vector(a), Vector(b); d = b - a
+    o.location = (a + b) / 2
+    o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    o.scale = (1, 1, max(d.length, 1e-4))
+
+
+def set_sectional_door(P, u=0.0, wind=0.0, snap=0.0, ttime=0.0):
+    """u: 0 closed .. 1 open. wind: drum/winding-cone spin (degrees). snap: 0..1 spring break (gap + spin)."""
+    h = P["h"]; travel = GD_HV + 0.45
+    sb0 = None
+    for i, pv in enumerate(P["panels"]):
+        s0 = i * h + u * travel
+        (ya, za), (yb, zb) = gd_path(s0), gd_path(s0 + h)
+        pv.location = (0, ya, za)
+        pv.rotation_euler = (math.atan2(-(yb - ya), zb - za), 0, 0)
+        if i == 0:
+            sb0 = (ya, za)
+    ty, tz = GD_TB
+    for k, sx in enumerate((-1, 1)):
+        x = sx * (GD_W / 2 - 0.02)
+        _place_seg(P["cables"][k], (x, GD_Y0 - 0.045, tz), (x, GD_Y0 - 0.045 if u < 0.02 else sb0[0] + 0.005, sb0[1] + 0.12))
+    spin = R(wind)
+    for d in P["drums"]:
+        d.rotation_euler = (spin, 0, 0)
+    P["wcone"].rotation_euler = (spin * 0.5, 0, 0)
+    P["spring_b_piv"].location = (0.52 + 0.035 * snap, 0, 0)
+    P["spring_b_piv"].rotation_euler = (R(-540) * snap, 0, 0)
+
+
+def build_extension_spring_set(font_path=None, x=GD_W / 2 + 0.2):
+    """Extension spring above the right horizontal track (y from front pulley to rear hanger), with a safety cable
+    through its centre anchored at both ends. Two halves for the snap demo. Returns parts dict."""
+    P = {}
+    z = GD_HV + GD_R + 0.09
+    yf, yr = GD_Y0 - 0.55, GD_Y0 - 2.6
+    P["root"] = root = empty("ext_set", loc=(x, 0, z))
+    box("rear_hanger", (0.05, 0.05, 0.25), "dark", parent=root, loc=(0, yr, 0.1))
+    box("front_bracket", (0.05, 0.05, 0.2), "dark", parent=root, loc=(0, GD_Y0 - 0.12, 0.08))
+    cyl("pulley", 0.05, 0.02, "steel", along="x", parent=root, loc=(0, yf + 0.12, 0), segs=28)
+    P["safety"] = cyl("safety_cable", 0.0035, (GD_Y0 - 0.12) - yr, "steel", along="y", segs=8, parent=root, loc=(0, (GD_Y0 - 0.12 + yr) / 2, 0))
+    mid = (yf + yr + 0.05) / 2
+    P["ha"] = ha = empty("ext_a", root, (0, mid, 0))
+    P["hb"] = hb = empty("ext_b", root, (0, mid, 0))
+    sa = helix("ext_spring_a", 0.03, 0.005, 0.0, (yf - mid), 22, "dark", parent=ha)
+    sbp = helix("ext_spring_b", 0.03, 0.005, 0.0, (yr + 0.05 - mid), 22, "dark", parent=hb)
+    for o in (sa, sbp):
+        o.rotation_euler = (0, 0, R(90))   # helix runs along local X; turn it to run along Y
+    P["springs"] = [sa, sbp]
+    return P
