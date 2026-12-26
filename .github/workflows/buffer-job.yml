@@ -1,0 +1,36 @@
+name: Buffer job
+on:
+  push:
+    branches: [main]
+    paths: ['post-jobs/*.json']
+permissions:
+  contents: write
+concurrency: buffer-job
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - name: Run Buffer jobs
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: |
+          mkdir -p /tmp/pr
+          for f in $(git diff --name-only HEAD~1 HEAD -- 'post-jobs/*.json'); do
+            [ -f "$f" ] || continue
+            python3 tools/buffer/run_job.py "$f" "/tmp/pr/$(basename "$f")" || echo '{"error":"runner crashed"}' > "/tmp/pr/$(basename "$f")"
+          done
+      - name: Save results
+        if: always()
+        run: |
+          git config user.name "latchlore-render-bot"; git config user.email "latchlore-render-bot@users.noreply.github.com"
+          for t in 1 2 3; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            mkdir -p post-results && cp /tmp/pr/*.json post-results/ 2>/dev/null || true
+            git add post-results
+            git commit -qm "Buffer job results $(date -u +%F_%H%M)" || break
+            git push -q origin HEAD:main && break
+            sleep 5
+          done
