@@ -1,0 +1,30 @@
+{
+  "job": {
+    "out_name": "005-plane-door-midair",
+    "scene": "render-jobs/scenes/005-plane-door-midair.py",
+    "fps": 24,
+    "duration": 47.0,
+    "res": [
+      1080,
+      1920
+    ],
+    "samples": 24,
+    "assets": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr",
+        "name": "sky.hdr"
+      }
+    ]
+  },
+  "gpu": "Tesla T4, 15360 MiB\nTesla T4, 15360 MiB",
+  "assets_ok": [
+    "sky.hdr"
+  ],
+  "blender": "5.3.1",
+  "mp4": "005-plane-door-midair.mp4",
+  "mp4_bytes": 38302417,
+  "frames": 1128,
+  "sec_per_frame_first": 8.65,
+  "sec_per_frame_avg": 3.66,
+  "total_s": 4306.4
+}
