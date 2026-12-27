@@ -318,7 +318,7 @@ def text(name, body, size, material, font_path=None, extrude=0.01, align="CENTER
     if font_path and os.path.exists(font_path):
         cu.font = bpy.data.fonts.load(font_path, check_existing=True)
     o = link(bpy.data.objects.new(name, cu))
-    cu.materials.append(mat(material))
+    cu.materials.append(mat(material) if isinstance(material, str) else material)
     o.parent = kw.get("parent"); o.location = kw.get("loc", (0, 0, 0)); o.rotation_euler = kw.get("rot", (0, 0, 0))
     return o
 
@@ -1836,3 +1836,507 @@ def tag_plate(o, pad=0.35):
     pl = box(o.name + "_plate", (dx, dy, 0.0005), _flatmat("tag_plate", "#061E46", 0.7), parent=o, loc=(0, 0, -0.0015))
     ed = box(o.name + "_edge", (dx + 0.12 * sz, dy + 0.12 * sz, 0.0004), "amber_soft", parent=o, loc=(0, 0, -0.002))
     return pl
+
+# ---------------------------------------------------------------- gas station + fuel nozzle (009)
+
+GS_LOC = (40.0, 0.0, 0.0)          # gas station set origin (far from the Latch Lab)
+NZ_TIP = (0.264, 0.0, -0.077)      # fuel nozzle spout tip (local, scale 1)
+NZ_HOLE = (0.253, 0.0, -0.072)     # sensing hole near the tip (local)
+NZ_DIA = (-0.01, 0.0, 0.037)       # diaphragm (local)
+NZ_VEN = (0.02, 0.0, 0.0)          # venturi throat (local)
+NZ_VALVE = (-0.09, 0.0, 0.0)       # main valve + spring (local)
+
+
+def fuel_mat():
+    if "fuel" in _cache and _cache["fuel"].name in bpy.data.materials:
+        return _cache["fuel"]
+    m, nt, b = _mat("LL_fuel")
+    b.inputs["Base Color"].default_value = lin("#F0A00C"); b.inputs["Roughness"].default_value = 0.05
+    b.inputs["Alpha"].default_value = 0.5
+    b.inputs["Emission Color"].default_value = lin(AMBER); b.inputs["Emission Strength"].default_value = 1.5
+    try:
+        m.blend_method = "BLEND"
+    except Exception:
+        pass
+    _cache["fuel"] = m
+    return m
+
+
+def build_sedan(loc=(0, 0, 0), paint="#3A4A63", parent=None):
+    """Generic four-door sedan (no brand), long axis along Y, front toward +Y, fuel door on the right rear (+X side).
+    Returns parts dict with "neck" = world-ish local point of the filler neck mouth (relative to loc)."""
+    P = {}
+    root = P["root"] = empty("sedan", parent=parent, loc=loc)
+    pm = _flatmat("car_paint_" + paint.strip("#"), paint, 0.3, metal=0.6, coat=1.0)
+    box("lower", (1.8, 4.6, 0.56), pm, bevel=0.14, parent=root, loc=(0, 0, 0.62))
+    box("hood_slope", (1.74, 1.2, 0.16), pm, bevel=0.07, parent=root, loc=(0, 1.55, 0.88), rot=(R(-4), 0, 0))
+    box("cabin", (1.56, 2.3, 0.5), "glass_dark", bevel=0.16, parent=root, loc=(0, -0.25, 1.12))
+    box("roof", (1.5, 1.6, 0.06), pm, bevel=0.03, parent=root, loc=(0, -0.3, 1.38))
+    for sx in (-1, 1):
+        box("pillar", (0.05, 0.12, 0.48), pm, parent=root, loc=(sx * 0.77, -0.25, 1.12))
+        box("sill", (0.04, 2.9, 0.08), "dark", parent=root, loc=(sx * 0.9, 0, 0.38))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            w = empty("wheel", root, (sx * 0.82, sy * 1.42, 0.33))
+            cyl("tire", 0.33, 0.22, "rubber", along="x", parent=w, bevel=0.04)
+            cyl("hub", 0.2, 0.226, "steel", along="x", parent=w)
+            cyl("hub_c", 0.06, 0.232, "dark", along="x", parent=w)
+    box("tail_l", (1.5, 0.04, 0.09), _flatmat("tail_red", "#8E1414", 0.3, coat=0.8), parent=root, loc=(0, -2.31, 0.78))
+    box("head_l", (1.4, 0.04, 0.07), "white_glow", parent=root, loc=(0, 2.31, 0.76))
+    box("bumper_r", (1.7, 0.1, 0.16), "dark", bevel=0.04, parent=root, loc=(0, -2.3, 0.48))
+    # fuel door (open, hinged toward the front) + filler neck
+    cyl("fuel_recess", 0.085, 0.02, "dark", along="x", parent=root, loc=(0.9, -1.25, 0.8))
+    cyl("fuel_neck", 0.032, 0.04, "steel", along="x", parent=root, loc=(0.895, -1.25, 0.8))
+    cyl("fuel_neck_in", 0.022, 0.045, _flatmat("deep_black", "#020203", 0.9), along="x", parent=root, loc=(0.892, -1.25, 0.8))
+    hinge = empty("fuel_door_hinge", root, (0.91, -1.17, 0.8), (0, 0, 70))
+    cyl("fuel_door", 0.085, 0.012, pm, along="x", parent=hinge, loc=(0.0, -0.085, 0.0))
+    P["neck"] = (0.885, -1.25, 0.8)
+    return P
+
+
+def build_dispenser(font_path=None, loc=(0, 0, 0), parent=None):
+    """Generic fuel dispenser (no brand), faces -X. Display shows a gallon counter (text body set each frame)."""
+    P = {}
+    root = P["root"] = empty("dispenser", parent=parent, loc=loc)
+    box("base", (0.62, 1.0, 0.25), "dark", bevel=0.02, parent=root, loc=(0, 0, 0.125))
+    box("body", (0.55, 0.92, 1.35), "navy", bevel=0.03, parent=root, loc=(0, 0, 0.9))
+    box("header", (0.58, 0.96, 0.32), "steel", bevel=0.03, parent=root, loc=(0, 0, 1.75))
+    box("stripe", (0.585, 0.97, 0.05), "amber_glow", parent=root, loc=(0, 0, 1.62))
+    glass = _flatmat("disp_glass", "#05070B", 0.05, coat=1.0)
+    box("display", (0.02, 0.62, 0.34), glass, bevel=0.01, parent=root, loc=(-0.28, 0, 1.3))
+    box("display_bezel", (0.015, 0.68, 0.4), "steel", parent=root, loc=(-0.276, 0, 1.3))
+    P["lbl"] = text("disp_lbl", "GALLONS", 0.055, "white_glow", font_path, extrude=0.001, parent=root,
+                    loc=(-0.292, 0, 1.4), rot=(R(90), 0, R(-90)))
+    P["count"] = text("disp_count", "0.000", 0.12, "amber_soft", font_path, extrude=0.001, parent=root,
+                      loc=(-0.292, 0, 1.27), rot=(R(90), 0, R(-90)))
+    for k, z in enumerate((0.95, 0.85)):
+        box("keypad_row", (0.012, 0.26, 0.06), "dark", parent=root, loc=(-0.281, -0.12, z))
+    box("card_slot", (0.012, 0.14, 0.05), "dark", parent=root, loc=(-0.281, 0.2, 0.92))
+    box("holster", (0.12, 0.14, 0.22), "dark", bevel=0.02, parent=root, loc=(-0.3, 0.36, 0.7))
+    P["hose_out"] = (-0.3, -0.38, 1.12)
+    cyl("hose_boot", 0.035, 0.08, "dark", along="x", parent=root, loc=(-0.29, -0.38, 1.12))
+    return P
+
+
+def build_gas_station(font_path=None, loc=GS_LOC):
+    """US gas station under a canopy: concrete pad, pump island along Y at x=+2.0 with one dispenser, sedan at x=0
+    (nose +Y) with the fuel door facing the island, store in the background. Returns parts dict (world coords via loc)."""
+    P = {}
+    root = P["root"] = empty("gas_station", loc=loc)
+    conc = _flatmat("gs_conc", "#4A4F57", 0.7, bump=(9, 0.12))
+    asph = _flatmat("gs_asph", "#1A1C20", 0.85, bump=(40, 0.1))
+    box("pad", (16, 14, 0.1), conc, parent=root, loc=(1, 0, -0.05))
+    box("lot", (80, 80, 0.1), asph, parent=root, loc=(0, 10, -0.06))
+    for k in range(-6, 7):
+        box("joint", (16, 0.012, 0.004), "dark", parent=root, loc=(1, k * 1.1, 0.001))
+    for sx in (-1.2, 1.2):
+        box("lane_line", (0.08, 6.0, 0.006), "white", parent=root, loc=(sx - 0.0, 0.0, 0.003))
+    # island + dispenser + bollards + columns
+    box("island", (0.9, 3.2, 0.16), conc, bevel=0.02, parent=root, loc=(2.0, -0.2, 0.08))
+    box("island_edge", (0.92, 3.22, 0.03), "amber_paint", parent=root, loc=(2.0, -0.2, 0.15))
+    P["disp"] = build_dispenser(font_path, loc=(2.0, -0.6, 0.16), parent=root)
+    for y in (-1.65, 1.25):
+        cyl("bollard", 0.07, 0.9, "amber_paint", parent=root, loc=(1.75, y, 0.6))
+    for y in (1.0,):
+        box("column", (0.35, 0.35, 4.3), "steel", bevel=0.02, parent=root, loc=(2.0, y, 2.3))
+    # canopy
+    box("canopy", (9, 9, 0.5), "white", parent=root, loc=(1.5, 0.5, 4.6))
+    box("fascia", (9.1, 9.1, 0.36), "navy", parent=root, loc=(1.5, 0.5, 4.6))
+    box("fascia_led", (9.12, 9.12, 0.05), "amber_glow", parent=root, loc=(1.5, 0.5, 4.38))
+    for x in (-1.0, 1.0, 3.0):
+        for y in (-2.5, 0.0, 2.5):
+            box("downlight", (0.6, 0.6, 0.02), "white_glow", parent=root, loc=(x, y, 4.34))
+    # store in the background
+    box("store", (12, 6, 4), "wall", parent=root, loc=(2, 16, 2))
+    box("store_glass", (8, 0.05, 2.2), _flatmat("store_glass", "#9FC3E6", 0.1, coat=1.0), parent=root, loc=(2, 12.97, 1.3))
+    box("store_band", (12.1, 0.1, 0.5), "amber_paint", parent=root, loc=(2, 12.95, 3.4))
+    box("curb_store", (14, 1.2, 0.14), conc, parent=root, loc=(2, 12.3, 0.07))
+    P["car"] = build_sedan(loc=(0.0, 0.0, 0.0), parent=root)
+    return P
+
+
+def build_fuel_nozzle(name="nozzle", loc=(0, 0, 0), rot_z=0.0, scale=1.0, tank=False):
+    """Automatic shut-off fuel nozzle, spout along local +X bending down 25 deg. Internals (main valve + spring,
+    venturi, sensing tube from the tip hole to the diaphragm, latch) sit inside the housing and show in x-ray.
+    tank=True adds a glass test tank around the tip with a fuel level. Use set_fuel_nozzle()."""
+    N = {}
+    root = N["root"] = empty(name, loc=loc, rot=(0, 0, rot_z))
+    root.scale = (scale,) * 3
+    N["body"] = box(name + "_body", (0.18, 0.05, 0.07), "steel", bevel=0.016, parent=root, loc=(-0.04, 0, 0))
+    N["cap"] = cyl(name + "_cap", 0.026, 0.012, "dark", parent=root, loc=(-0.01, 0, 0.039), bevel=0.003)
+    N["boot"] = cyl(name + "_boot", 0.02, 0.05, "dark", along="x", parent=root, loc=(0.06, 0, -0.004))
+    cyl(name + "_swivel", 0.018, 0.05, "dark", along="x", parent=root, loc=(-0.155, 0, 0), bevel=0.004)
+    seg1 = cyl(name + "_spout1", 0.0105, 0.07, "steel", along="x", parent=root, loc=(0.075, 0, -0.005))
+    a = R(25)
+    mid = Vector((0.11 + 0.085 * math.cos(a), 0, -0.005 - 0.085 * math.sin(a)))
+    N["spout"] = cyl(name + "_spout2", 0.0105, 0.17, "steel", along="x", parent=root, loc=tuple(mid), rot=(0, a, 0))
+    ball(name + "_bend", 0.0105, "steel", parent=root, loc=(0.11, 0, -0.005))
+    sp = empty(name + "_spring_frame", root, (0.11, 0, -0.005), (0, 25, 0))
+    helix(name + "_spout_spring", 0.0125, 0.0013, 0.02, 0.07, 10, "steel", segs=10, rs=6, parent=sp)
+    N["hole"] = cyl(name + "_hole", 0.0028, 0.004, _flatmat("deep_black", "#020203", 0.9), parent=root,
+                    loc=(NZ_HOLE[0], 0, NZ_HOLE[2] - 0.0085), rot=(0, a, 0))
+    # lever + guard
+    N["lever_piv"] = piv = empty(name + "_lever_piv", root, (0.03, 0, -0.04))
+    N["lever"] = box(name + "_lever", (0.15, 0.022, 0.012), "steel", bevel=0.004, parent=piv, loc=(-0.075, 0, -0.012))
+    box(name + "_guard", (0.18, 0.02, 0.01), "dark", bevel=0.003, parent=root, loc=(-0.04, 0, -0.11))
+    for x in (-0.125, 0.045):
+        box(name + "_guard_post", (0.012, 0.02, 0.075), "dark", parent=root, loc=(x, 0, -0.075))
+    # internals
+    N["seat"] = torus(name + "_seat", 0.014, 0.0025, "dark", along="x", parent=root, loc=(-0.08, 0, 0))
+    N["poppet"] = cyl(name + "_poppet", 0.013, 0.006, "amber_paint", along="x", parent=root, loc=(-0.075, 0, 0))
+    N["spring_frame"] = sf = empty(name + "_vspring", root, (-0.125, 0, 0))
+    N["spring"] = helix(name + "_valve_spring", 0.009, 0.0015, 0.0, 0.035, 6, "steel", parent=sf)
+    vf = empty(name + "_ven_frame", root, NZ_VEN, (0, 90, 0))
+    N["venturi"] = lathe(name + "_venturi", [(0.014, -0.025), (0.017, -0.025), (0.017, 0.025), (0.014, 0.025), (0.006, 0.0)],
+                         "steel", steps=48, parent=vf)
+    cu = bpy.data.curves.new(name + "_tube", "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = 0.0019; cu.bevel_resolution = 3
+    pts = [NZ_HOLE, (0.2, 0, -0.045), (0.11, 0, 0.002), (0.05, 0, 0.006), (0.022, 0, 0.007), (0.0, 0, 0.02), (-0.01, 0, 0.033)]
+    spl = cu.splines.new("POLY"); spl.points.add(len(pts) - 1)
+    for p_, c in zip(spl.points, pts):
+        p_.co = (c[0], c[1] + 0.004, c[2] + 0.004, 1)
+    N["tube"] = link(bpy.data.objects.new(name + "_tube", cu)); N["tube"].parent = root
+    cu.materials.append(mat("cyan_glow"))
+    N["tube_pts"] = [Vector((c[0], 0.004, c[2] + 0.004)) for c in pts]
+    N["dia"] = cyl(name + "_diaphragm", 0.021, 0.0025, "rubber", parent=root, loc=NZ_DIA)
+    N["latch_piv"] = lp = empty(name + "_latch_piv", root, (-0.01, 0, -0.028))
+    box(name + "_latch_stem", (0.005, 0.005, 0.058), "amber_paint", parent=lp, loc=(0, 0, 0.033))
+    N["latch"] = box(name + "_latch", (0.03, 0.008, 0.006), "amber_paint", parent=lp, loc=(0.012, 0, 0.0))
+    N["suck"] = [arrow(name + "_suck", (0.012, 0.012, 0.02 + 0.0), (-0.004, 0.012, 0.03), "cyan_glow", r=0.0013, head=0.006, parent=root),
+                 arrow(name + "_suck2", (0.035, 0.012, 0.006), (0.024, 0.012, 0.006), "cyan_glow", r=0.0013, head=0.006, parent=root)]
+    # flow particles (fuel) along the bore, air bubbles along the sensing tube, splash drops at the tip
+    N["fuel_path"] = [Vector(p) for p in ((-0.175, 0, 0), (-0.08, 0, 0), (0.02, 0, 0), (0.11, 0, -0.005), NZ_TIP)]
+    N["fuel"] = [ball(name + "_fuel", 0.0042, "amber_soft", parent=root) for _ in range(26)]
+    N["air"] = [ball(name + "_air", 0.003, "white_glow", parent=root) for _ in range(10)]
+    N["xray_targets"] = [N["body"], N["cap"], N["boot"], seg1, N["spout"]]
+    if tank:
+        tc = Vector(NZ_TIP) + Vector((0.01, 0, -0.035))
+        N["tank_c"] = tc
+        N["tank"] = box(name + "_tank", (0.11, 0.07, 0.11), "xray_dim", parent=root, loc=tuple(tc))
+        N["liquid"] = box(name + "_liquid", (0.104, 0.064, 1.0), fuel_mat(), parent=root, loc=tuple(tc))
+        N["splash"] = [ball(name + "_splash", 0.004, fuel_mat(), parent=root) for _ in range(8)]
+    return N
+
+
+def _path_point(pts, u):
+    seg = [(pts[i + 1] - pts[i]).length for i in range(len(pts) - 1)]
+    s = u * sum(seg)
+    for i, L in enumerate(seg):
+        if s <= L or i == len(seg) - 1:
+            return pts[i].lerp(pts[i + 1], min(1.0, s / max(L, 1e-9)))
+        s -= L
+
+
+def set_fuel_nozzle(N, t=0.0, lever=1.0, valve=1.0, flow=0.0, air=0.0, level=0.0, dia=0.0, latch=0.0, suck=0.0,
+                    splash=0.0, xray=False, glow=()):
+    """lever 1 = squeezed, 0 = dropped (clicked off); valve 1 = open; flow/air 0..1 particle visibility;
+    level 0..1 fuel in the test tank (0.62 = touches the sensing hole); dia/latch 0..1 travel; suck: arrow scale;
+    splash 0..1 drop burst; glow: subset of hole, tube, venturi, dia, latch, spring, valve."""
+    N["lever_piv"].rotation_euler = (0, R(-14 * (1 - lever)), 0)
+    N["poppet"].location = (-0.087 + 0.012 * valve, 0, 0)
+    N["spring_frame"].scale = ((N["poppet"].location.x - 0.004 + 0.125) / 0.035, 1, 1)
+    N["dia"].location = (NZ_DIA[0], 0, NZ_DIA[2] + 0.004 * dia)
+    N["dia"].scale = (1, 1, 1 + 0.6 * dia)
+    N["latch_piv"].rotation_euler = (0, R(28 * latch), 0)
+    for a in N["suck"]:
+        a.scale = (1, 1, max(suck, 1e-3)); show(a, suck > 0.02 and xray)
+    for k, o in enumerate(N["fuel"]):
+        u = (t * 1.1 + k / len(N["fuel"])) % 1.0
+        o.location = _path_point(N["fuel_path"], u) + Vector((0, 0, 0.004 * math.sin(k * 2.3)))
+        o.hide_render = not (xray and flow > 0.02 and u > 0.03)
+        o.scale = (max(flow, 1e-3),) * 3
+    for k, o in enumerate(N["air"]):
+        u = (t * 0.7 + k / len(N["air"])) % 1.0
+        o.location = _path_point(N["tube_pts"], u)
+        o.hide_render = not (xray and air > 0.02)
+        o.scale = (max(air, 1e-3),) * 3
+    if "tank" in N:
+        z0 = N["tank_c"].z - 0.054; H = 0.108 * max(level, 0.01)
+        N["liquid"].scale = (1, 1, H); N["liquid"].location = (N["tank_c"].x, 0, z0 + H / 2)
+        for k, o in enumerate(N["splash"]):
+            ph = (k * 0.37) % 1.0
+            ang = R(360 * k / len(N["splash"]))
+            o.location = Vector(NZ_TIP) + Vector((0.025 * math.cos(ang) * splash, 0.02 * math.sin(ang) * splash,
+                                                  -0.02 + 0.05 * splash * (1 - splash) * 4 * (0.6 + ph * 0.4)))
+            o.hide_render = splash < 0.02 or splash > 0.98
+    m = mat("xray") if xray else None
+    for o in N["xray_targets"]:
+        o.material_slots[0].material = m or mat("dark" if o in (N["cap"], N["boot"]) else "steel")
+    looks = {"hole": [N["hole"]], "dia": [N["dia"]], "latch": list(N["latch_piv"].children), "spring": [N["spring"]],
+             "valve": [N["poppet"]], "venturi": [N["venturi"]]}
+    base = {"hole": None, "dia": "rubber", "latch": "amber_paint", "spring": "steel", "valve": "amber_paint", "venturi": "steel"}
+    for key, objs in looks.items():
+        for o in objs:
+            if key == "hole":
+                o.material_slots[0].material = mat("amber_glow") if key in glow else _cache["deep_black"]
+            else:
+                o.material_slots[0].material = mat("amber_glow" if key in glow else base[key])
+    N["tube"].data.materials[0] = mat("amber_glow" if "tube" in glow else "cyan_glow")
+    for o in (N["seat"], N["poppet"], N["spring"], N["venturi"], N["tube"], N["dia"]) + tuple(N["latch_piv"].children):
+        o.hide_render = not xray
+
+# ---------------------------------------------------------------- bathroom + GFCI outlet + hair dryer (010)
+
+BT_LOC = (-40.0, 0.0, 0.0)         # bathroom set origin (far from the Latch Lab and the gas station)
+BT_WALL_Y = 1.2                    # back wall face (bathroom local)
+BT_TUB = (0.0, 1.6, 0.45, 1.2, 0.55)   # tub x0, x1, y0, y1, height (local)
+BT_WATER_Z = 0.40                  # water surface (local)
+BT_CTR_Z = 0.86                    # vanity counter top (local)
+BT_OUTLET = (-0.30, BT_WALL_Y - 0.004, 1.08)   # GFCI outlet plate centre (local), faces -Y
+GF_UP = (0.0, 0.0, 0.028)          # upper receptacle (outlet local)
+GF_LO = (0.0, 0.0, -0.028)         # lower receptacle (outlet local)
+
+
+def water_mat():
+    if "water" in _cache and _cache["water"].name in bpy.data.materials:
+        return _cache["water"]
+    m, nt, b = _mat("LL_water")
+    b.inputs["Base Color"].default_value = lin("#7FC0DC"); b.inputs["Roughness"].default_value = 0.04
+    b.inputs["Coat Weight"].default_value = 1.0; b.inputs["Alpha"].default_value = 0.28
+    _noise_bump(nt, b, 9, 0.04)
+    try:
+        m.blend_method = "BLEND"
+    except Exception:
+        pass
+    _cache["water"] = m
+    return m
+
+
+def build_bathroom(font_path=None, loc=BT_LOC):
+    """US bathroom seen from the front (camera at -Y looking +Y): white built-in tub on the right against the back
+    wall (filled with water), vanity with sink and mirror on the left, GFCI outlet on the wall between them,
+    tiled floor and wainscot, towel bar, window light. Returns dict with root and handy points (local)."""
+    B = {}
+    root = B["root"] = empty("bathroom", loc=loc)
+    wallp = _flatmat("b_wall", "#8C9BAD", 0.7, bump=(30, 0.03))
+    tile = _flatmat("b_tile", "#C4CDD7", 0.18, coat=0.5, bump=(4, 0.02))
+    grout = _flatmat("b_grout", "#9AA3AE", 0.8)
+    floor = _flatmat("b_floor", "#3B4656", 0.35, coat=0.3, bump=(5, 0.05))
+    enamel = _flatmat("b_enamel", "#F4F6F8", 0.12, coat=0.8)
+    cab = _flatmat("b_cab", "#0B2A5C", 0.45, coat=0.3)
+    stone = _flatmat("b_stone", "#DADDE2", 0.25, coat=0.5, bump=(14, 0.03))
+    mirror = _flatmat("b_mirror", "#DDE3EA", 0.02, metal=1.0)
+    W_ = BT_WALL_Y
+    box("floor", (6, 6, 0.1), floor, parent=root, loc=(0, -1.5, -0.05))
+    for k in range(-15, 16):
+        box("fgrout", (0.004, 6, 0.002), grout, parent=root, loc=(k * 0.3, -1.5, 0.001))
+    for k in range(20):
+        box("fgrout2", (6, 0.004, 0.002), grout, parent=root, loc=(0, W_ - k * 0.3, 0.001))
+    box("backwall", (6, 0.1, 2.8), wallp, parent=root, loc=(0, W_ + 0.05, 1.4))
+    box("sidewall", (0.1, 6, 2.8), wallp, parent=root, loc=(1.65, -1.5, 1.4))
+    # tile surround above the tub (to 1.9 m) and a low wainscot band elsewhere
+    x0, x1, y0, y1, h = BT_TUB
+    box("tub_tile", (x1 - x0 + 0.02, 0.012, 1.9 - h), tile, parent=root, loc=((x0 + x1) / 2, W_ - 0.006, h + (1.9 - h) / 2))
+    for k in range(1, 12):
+        box("tgrout", (0.003, 0.004, 1.9 - h), grout, parent=root, loc=(x0 + k * 0.15, W_ - 0.013, h + (1.9 - h) / 2))
+    for k in range(1, 10):
+        box("tgrout_h", (x1 - x0, 0.004, 0.003), grout, parent=root, loc=((x0 + x1) / 2, W_ - 0.013, h + k * 0.15))
+    box("side_tile", (0.012, y1 - y0, 1.9 - h), tile, parent=root, loc=(x1 + 0.04, (y0 + y1) / 2, h + (1.9 - h) / 2))
+    # tub: rim walls + floor (hollow), apron in front
+    t = 0.08
+    box("tub_front", (x1 - x0, t, h), enamel, bevel=0.02, parent=root, loc=((x0 + x1) / 2, y0 + t / 2, h / 2))
+    box("tub_back", (x1 - x0, t, h), enamel, bevel=0.02, parent=root, loc=((x0 + x1) / 2, y1 - t / 2, h / 2))
+    box("tub_l", (t, y1 - y0, h), enamel, bevel=0.02, parent=root, loc=(x0 + t / 2, (y0 + y1) / 2, h / 2))
+    box("tub_r", (t, y1 - y0, h), enamel, bevel=0.02, parent=root, loc=(x1 - t / 2, (y0 + y1) / 2, h / 2))
+    box("tub_floor", (x1 - x0, y1 - y0, 0.08), enamel, parent=root, loc=((x0 + x1) / 2, (y0 + y1) / 2, 0.04))
+    B["water"] = box("tub_water", (x1 - x0 - 2 * t - 0.004, y1 - y0 - 2 * t - 0.004, BT_WATER_Z - 0.08), water_mat(),
+                     parent=root, loc=((x0 + x1) / 2, (y0 + y1) / 2, 0.08 + (BT_WATER_Z - 0.08) / 2))
+    # faucet + spout on the back wall over the tub, drain
+    cyl("tub_spout", 0.018, 0.16, "steel", along="y", parent=root, loc=(x1 - 0.3, W_ - 0.08, h + 0.2))
+    for dx in (-0.12, 0.12):
+        cyl("tub_knob", 0.025, 0.04, "steel", along="y", parent=root, loc=(x1 - 0.3 + dx, W_ - 0.02, h + 0.38))
+    cyl("tub_drain", 0.03, 0.004, "steel", parent=root, loc=(x1 - 0.3, (y0 + y1) / 2, 0.081))
+    # bath mat, towel bar + towel on the side wall
+    box("bathmat", (0.8, 0.5, 0.012), _flatmat("b_mat", "#F59E0B", 0.9, bump=(80, 0.3)), bevel=0.01, parent=root, loc=(0.8, 0.05, 0.006))
+    cyl("towel_bar", 0.012, 0.7, "steel", along="y", parent=root, loc=(1.56, -0.3, 1.2))
+    box("towel", (0.03, 0.5, 0.55), _flatmat("b_towel", "#F0F3F7", 0.95, bump=(60, 0.2)), bevel=0.015, parent=root, loc=(1.56, -0.3, 0.95))
+    # vanity, counter, sink, faucet, mirror, light bar
+    vx0, vx1, vy0 = -1.2, -0.12, W_ - 0.56
+    box("vanity", (vx1 - vx0, W_ - vy0, BT_CTR_Z - 0.12), cab, bevel=0.01, parent=root, loc=((vx0 + vx1) / 2, (vy0 + W_) / 2, (BT_CTR_Z - 0.12) / 2 + 0.08))
+    box("van_toe", (vx1 - vx0 - 0.04, W_ - vy0 - 0.05, 0.08), "dark", parent=root, loc=((vx0 + vx1) / 2, (vy0 + W_) / 2 + 0.03, 0.04))
+    for k in range(2):
+        dx = vx0 + (vx1 - vx0) * (k + 0.5) / 2
+        box("van_door", ((vx1 - vx0) / 2 - 0.025, 0.02, BT_CTR_Z - 0.22), cab, bevel=0.008, parent=root, loc=(dx, vy0 - 0.005, (BT_CTR_Z - 0.22) / 2 + 0.12))
+        box("van_pull", (0.015, 0.02, 0.12), "steel", parent=root, loc=(dx + (0.2 if k == 0 else -0.2), vy0 - 0.02, BT_CTR_Z - 0.25))
+    box("counter", (vx1 - vx0 + 0.04, W_ - vy0 + 0.03, 0.04), stone, bevel=0.006, parent=root, loc=((vx0 + vx1) / 2, (vy0 + W_) / 2 - 0.015, BT_CTR_Z - 0.02))
+    ball("basin", 0.2, enamel, scale=(1.0, 0.75, 0.3), parent=root, loc=(-0.78, W_ - 0.28, BT_CTR_Z - 0.005))
+    cyl("basin_drain", 0.02, 0.004, "steel", parent=root, loc=(-0.78, W_ - 0.28, BT_CTR_Z + 0.002))
+    cyl("van_faucet", 0.016, 0.22, "steel", parent=root, loc=(-0.78, W_ - 0.06, BT_CTR_Z + 0.11))
+    cyl("van_spout", 0.012, 0.14, "steel", along="y", parent=root, loc=(-0.78, W_ - 0.12, BT_CTR_Z + 0.21))
+    box("mirror", (0.72, 0.02, 0.82), mirror, parent=root, loc=(-0.78, W_ - 0.012, 1.55))
+    box("mirror_frame", (0.78, 0.015, 0.88), "dark", parent=root, loc=(-0.78, W_ - 0.004, 1.55))
+    box("light_bar", (0.6, 0.06, 0.06), "steel", bevel=0.01, parent=root, loc=(-0.78, W_ - 0.06, 2.05))
+    box("light_glow", (0.56, 0.02, 0.03), "white_glow", parent=root, loc=(-0.78, W_ - 0.09, 2.05))
+    # props: soap dispenser, cup, toothbrush
+    cyl("soap", 0.03, 0.12, "white", parent=root, loc=(-1.05, W_ - 0.12, BT_CTR_Z + 0.06))
+    cyl("cup", 0.03, 0.09, _flatmat("b_cup", "#3FD0FF", 0.3), parent=root, loc=(-0.5, W_ - 0.1, BT_CTR_Z + 0.045))
+    # window on the side of the room (soft daylight source)
+    box("window", (0.02, 0.7, 0.8), _flatmat("b_sky", "#BFD9F2", 0.2), parent=root, loc=(1.6, -1.2, 1.6))
+    B["outlet"] = build_gfci("gf_bath", loc=tuple(Vector(loc) + Vector(BT_OUTLET)), scale=1.0, parent=None, font_path=font_path)
+    B["outlet_w"] = Vector(loc) + Vector(BT_OUTLET)
+    return B
+
+
+def build_gfci(name="gfci", loc=(0, 0, 0), scale=1.0, parent=None, font_path=None, internals=False):
+    """Wall GFCI receptacle, faceplate in the local XZ plane facing -Y (real size ~70 x 115 mm at scale 1), two
+    receptacles, TEST + RESET buttons and a status LED. internals=True adds the x-ray view: hot (brass) and neutral
+    (silver) wires through the sensing coil (ring), circuit board, trip coil + plunger, contact bars, current
+    particles. Use set_gfci()."""
+    G = {}
+    root = G["root"] = empty(name, parent=parent, loc=loc)
+    root.scale = (scale,) * 3
+    G["plate"] = box(name + "_plate", (0.07, 0.006, 0.115), "white", bevel=0.003, parent=root, loc=(0, 0, 0))
+    G["face"] = box(name + "_face", (0.042, 0.006, 0.085), "white", bevel=0.002, parent=root, loc=(0, -0.004, 0))
+    slotm = _flatmat("deep_black", "#020203", 0.9)
+    for z in (GF_UP[2], GF_LO[2]):
+        for dx, hgt in ((-0.0063, 0.0095), (0.0063, 0.0075)):
+            box(name + "_slot", (0.0022, 0.004, hgt), slotm, parent=root, loc=(dx, -0.0062, z + 0.002))
+        cyl(name + "_gnd", 0.0024, 0.004, slotm, along="y", segs=16, parent=root, loc=(0, -0.0062, z - 0.0075))
+    G["test"] = box(name + "_test", (0.016, 0.004, 0.007), _flatmat("gf_btn", "#2A2E35", 0.5), bevel=0.001, parent=root, loc=(-0.0095, -0.0075, 0.0))
+    G["reset"] = box(name + "_reset", (0.016, 0.004, 0.007), _flatmat("gf_btn_w", "#D9DDE2", 0.4), bevel=0.001, parent=root, loc=(0.0095, -0.0075, 0.0))
+    G["reset_y"] = -0.0075
+    lbl = _flatmat("gf_lbl", "#8A929C", 0.5)
+    text(name + "_tl", "TEST", 0.0034, "white", font_path, extrude=0.0002, parent=G["test"], loc=(0, -0.0021, -0.0003), rot=(R(90), 0, 0))
+    text(name + "_rl", "RESET", 0.0034, lbl, font_path, extrude=0.0002, parent=G["reset"], loc=(0, -0.0021, -0.0003), rot=(R(90), 0, 0))
+    G["led"] = cyl(name + "_led", 0.0013, 0.002, "white_glow", along="y", segs=12, parent=root, loc=(0.0, -0.0072, 0.0068))
+    for z in (0.045, -0.045):
+        cyl(name + "_screw", 0.0028, 0.002, "steel", along="y", segs=16, parent=root, loc=(0, -0.0035, z))
+    G["xray_targets"] = [G["plate"], G["face"]]
+    if internals:
+        G["body"] = box(name + "_body", (0.044, 0.03, 0.1), "white", bevel=0.003, parent=root, loc=(0, 0.017, 0))
+        G["xray_targets"].append(G["body"])
+        hot = _flatmat("gf_hot", "#C88A2C", 0.3, metal=1.0)
+        neu = _flatmat("gf_neu", "#C9CED6", 0.3, metal=1.0)
+        copper = _flatmat("gf_copper", "#B8652E", 0.35, metal=1.0)
+        board = _flatmat("gf_board", "#0F3A2C", 0.5)
+        G["inner"] = []
+        # wires enter from the back top, run down through the ring to the contacts, then to the receptacles
+        X_H, X_N, Y_W = -0.007, 0.007, 0.016
+        G["hot_path"] = [Vector(p) for p in ((X_H, 0.06, 0.07), (X_H, Y_W, 0.05), (X_H, Y_W, 0.012), (X_H, Y_W, -0.004),
+                                             (X_H, Y_W, -0.02), (-0.0063, 0.004, GF_LO[2] + 0.002))]
+        G["neu_path"] = [Vector((p.x * -1, p.y, p.z)) for p in reversed(G["hot_path"])]
+        for key, xx, m in (("w_hot", X_H, hot), ("w_neu", X_N, neu)):
+            pts = [(xx, 0.06, 0.07), (xx, Y_W, 0.05), (xx, Y_W, 0.0)]
+            cu = bpy.data.curves.new(name + key, "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = 0.0016; cu.bevel_resolution = 3
+            spl = cu.splines.new("POLY"); spl.points.add(len(pts) - 1)
+            for p_, c in zip(spl.points, pts):
+                p_.co = (c[0], c[1], c[2], 1)
+            o = link(bpy.data.objects.new(name + key, cu)); o.parent = root; cu.materials.append(m)
+            G[key] = o; G["inner"].append(o)
+            low = cyl(name + key + "_lo", 0.0016, 0.016, m, parent=root, loc=(xx, Y_W, -0.022))
+            G["inner"].append(low)
+            G["inner"].append(box(name + key + "_strap", (0.0025, Y_W - 0.004, 0.002), m, parent=root, loc=(xx * 0.9, Y_W / 2 + 0.002, -0.03)))
+        # sensing coil: ring around both wires (axis Z)
+        G["coil"] = torus(name + "_coil", 0.0125, 0.0042, copper, segs=48, rs=12, parent=root, loc=(0, Y_W, 0.03))
+        G["core"] = torus(name + "_core", 0.0125, 0.0028, "dark", segs=48, rs=10, parent=root, loc=(0, Y_W, 0.03))
+        G["inner"] += [G["coil"], G["core"]]
+        # circuit board behind, with a chip; lead from coil to board
+        G["board"] = box(name + "_board", (0.038, 0.0016, 0.07), board, parent=root, loc=(0, 0.029, 0.005))
+        G["chip"] = box(name + "_chip", (0.01, 0.002, 0.01), "dark", parent=root, loc=(0.008, 0.0275, 0.018))
+        G["lead"] = cyl(name + "_lead", 0.0008, 0.012, copper, along="y", parent=root, loc=(0.012, 0.022, 0.03))
+        G["inner"] += [G["board"], G["chip"], G["lead"]]
+        # trip coil (solenoid) + plunger along X, contact bars bridging the wire gaps at z=-0.012
+        G["sol"] = cyl(name + "_sol", 0.0055, 0.014, copper, along="x", parent=root, loc=(0.0, 0.024, -0.042))
+        G["plunger"] = cyl(name + "_plunger", 0.0022, 0.02, "steel", along="x", parent=root, loc=(0.0, 0.024, -0.042))
+        G["inner"] += [G["sol"], G["plunger"]]
+        G["bars"] = []
+        for xx, m in ((X_H, hot), (X_N, neu)):
+            for zz in (0.0, -0.014):
+                G["inner"].append(box(name + "_term", (0.0045, 0.0045, 0.0025), m, parent=root, loc=(xx, Y_W, zz)))
+            b = box(name + "_bar", (0.0035, 0.0025, 0.018), "amber_paint", parent=root, loc=(xx, Y_W - 0.0035, -0.007))
+            G["bars"].append(b); G["inner"].append(b)
+        G["Y_W"] = Y_W
+        # current particles: hot (amber) going in, neutral (cyan) coming back, leak (amber) leaving the face
+        G["p_hot"] = [ball(name + "_ph", 0.0017, "amber_glow", parent=root) for _ in range(14)]
+        G["p_neu"] = [ball(name + "_pn", 0.0017, "cyan_glow", parent=root) for _ in range(14)]
+        G["p_leak"] = [ball(name + "_pl", 0.0019, "amber_glow", parent=root) for _ in range(8)]
+        G["leak_path"] = [Vector(p) for p in ((-0.0063, 0.004, GF_LO[2] + 0.002), (-0.0063, -0.02, GF_LO[2] - 0.004),
+                                               (-0.004, -0.05, -0.08), (0.0, -0.07, -0.16))]
+        G["field"] = [torus(name + "_fh", 0.0045, 0.0006, "amber_soft", segs=32, rs=6, parent=root, loc=(X_H, Y_W, 0.03)),
+                      torus(name + "_fn", 0.0045, 0.0006, "cyan_glow", segs=32, rs=6, parent=root, loc=(X_N, Y_W, 0.03))]
+    return G
+
+
+def set_gfci(G, t=0.0, tripped=0.0, led=True, test_press=0.0, xray=False, flow=0.0, leak=0.0, coil_glow=0.0,
+             trip_glow=0.0, field=0.0, glow=()):
+    """tripped 0..1: RESET pops out (and contacts open, plunger moves); led: status light; test_press 0..1;
+    flow 0..1 current particles; leak 0..1 share of current leaving through the face instead of coming back;
+    coil_glow / trip_glow 0..1 highlight; field 0..1 magnetic rings around the wires; glow: subset of test, reset."""
+    G["reset"].location = (0.0095, G["reset_y"] - 0.003 * tripped, 0.0)
+    G["test"].location = (-0.0095, -0.0075 + 0.0018 * test_press, 0.0)
+    G["led"].hide_render = not led
+    G["test"].material_slots[0].material = mat("amber_glow") if "test" in glow else _cache["gf_btn"]
+    G["reset"].material_slots[0].material = mat("amber_glow") if "reset" in glow else _cache["gf_btn_w"]
+    for o in G["xray_targets"]:
+        o.material_slots[0].material = mat("xray") if xray else mat("white")
+    if "inner" not in G:
+        return
+    for o in G["inner"]:
+        o.hide_render = not xray
+    for b in G["bars"]:
+        b.location = (b.location.x, G["Y_W"] - 0.0035 - 0.007 * tripped, b.location.z)
+    G["plunger"].location = (0.006 * tripped, 0.024, -0.042)
+    G["coil"].material_slots[0].material = mat("amber_glow") if coil_glow > 0.5 else _cache["gf_copper"]
+    G["sol"].material_slots[0].material = mat("amber_glow") if trip_glow > 0.5 else _cache["gf_copper"]
+    G["lead"].material_slots[0].material = mat("amber_glow") if coil_glow > 0.5 else _cache["gf_copper"]
+    on_ = xray and flow > 0.02 and tripped < 0.5
+    n = len(G["p_neu"])
+    for k, o in enumerate(G["p_hot"]):
+        u = (t * 0.45 + k / len(G["p_hot"])) % 1.0
+        o.location = _path_point(G["hot_path"], u); o.hide_render = not on_; o.scale = (max(flow, 1e-3),) * 3
+    for k, o in enumerate(G["p_neu"]):
+        u = (t * 0.45 + k / n) % 1.0
+        o.location = _path_point(G["neu_path"], u)
+        o.hide_render = not on_ or (k % 3 == 0 and leak > 0.3) or (k % 3 == 1 and leak > 0.75)
+        o.scale = (max(flow, 1e-3),) * 3
+    for k, o in enumerate(G["p_leak"]):
+        u = (t * 0.6 + k / len(G["p_leak"])) % 1.0
+        o.location = _path_point(G["leak_path"], u); o.hide_render = not (on_ and leak > 0.02)
+    for f, s in zip(G["field"], (1.0, 1.0 - min(1.0, leak))):
+        f.hide_render = not (xray and field > 0.02 and tripped < 0.5)
+        sc_ = 0.6 + 0.8 * field * (s if f is G["field"][1] else 1.0)
+        f.scale = (sc_, sc_, 1)
+
+
+def build_hair_dryer(name="dryer", loc=(0, 0, 0), font_path=None):
+    """Generic hand-held hair dryer (no brand): barrel along local +X (nozzle at +X), handle down, slide switch,
+    glowing heater inside the nozzle. Origin at the barrel centre."""
+    D = {}
+    root = D["root"] = empty(name, loc=loc)
+    body = _flatmat("dr_body", "#1F4E8C", 0.35, coat=0.6)
+    D["barrel"] = cyl(name + "_barrel", 0.042, 0.17, body, along="x", parent=root, loc=(0, 0, 0), bevel=0.01)
+    cyl(name + "_back", 0.044, 0.02, "dark", along="x", parent=root, loc=(-0.092, 0, 0))
+    for k in range(5):
+        cyl(name + "_grill", 0.044 - k * 0.008, 0.004, "steel", along="x", parent=root, loc=(-0.103, 0, 0))
+    cyl(name + "_nozzle", 0.036, 0.06, "dark", r2=0.03, along="x", parent=root, loc=(0.112, 0, 0))
+    D["heat"] = cyl(name + "_heat", 0.026, 0.004, "dark", along="x", parent=root, loc=(0.141, 0, 0))
+    box(name + "_handle", (0.045, 0.04, 0.15), body, bevel=0.015, parent=root, loc=(-0.03, 0, -0.1), rot=(0, R(-12), 0))
+    D["switch"] = box(name + "_switch", (0.012, 0.01, 0.022), "amber_paint", bevel=0.002, parent=root, loc=(-0.012, -0.021, -0.07))
+    cyl(name + "_boot", 0.008, 0.03, "dark", parent=root, loc=(-0.045, 0, -0.185), rot=(0, R(-12), 0))
+    D["cord_at"] = Vector((-0.048, 0, -0.2))
+    return D
+
+
+def build_block_plug(name="bplug", loc=(0, 0, 0), font_path=None):
+    """Large block-shaped hair dryer plug with its own TEST / RESET buttons (immersion protection), faces -Y."""
+    P = {}
+    root = P["root"] = empty(name, loc=loc)
+    P["body"] = box(name + "_body", (0.04, 0.03, 0.05), "white", bevel=0.005, parent=root, loc=(0, -0.016, 0))
+    P["test"] = box(name + "_test", (0.012, 0.004, 0.007), _flatmat("gf_btn", "#2A2E35", 0.5), bevel=0.001, parent=root, loc=(0, -0.032, 0.01))
+    P["reset"] = box(name + "_reset", (0.012, 0.004, 0.007), _flatmat("bp_red", "#B83A2E", 0.45), bevel=0.001, parent=root, loc=(0, -0.032, -0.004))
+    cyl(name + "_strain", 0.006, 0.02, "dark", parent=root, loc=(0, -0.016, -0.034))
+    return P
+
+
+def build_cord(points, name="cord", radius=0.0035, material="dark"):
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"; cu.bevel_depth = radius; cu.bevel_resolution = 3
+    sp = cu.splines.new("BEZIER"); sp.bezier_points.add(len(points) - 1)
+    o = link(bpy.data.objects.new(name, cu)); cu.materials.append(mat(material))
+    set_cord(o, points)
+    return o
+
+
+def set_cord(o, points):
+    sp = o.data.splines[0]
+    for bp, p in zip(sp.bezier_points, points):
+        bp.co = p; bp.handle_left_type = bp.handle_right_type = "AUTO"
