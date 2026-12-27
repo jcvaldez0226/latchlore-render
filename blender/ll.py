@@ -2340,3 +2340,252 @@ def set_cord(o, points):
     sp = o.data.splines[0]
     for bp, p in zip(sp.bezier_points, points):
         bp.co = p; bp.handle_left_type = bp.handle_right_type = "AUTO"
+
+# ---------------------------------------------------------------- crash track, car interior, airbag (011)
+
+TR_LOC = (80.0, 0.0, 0.0)          # crash-test track set origin; barrier face at local y = TR_WALL_Y
+TR_WALL_Y = 8.0
+CI_LOC = (120.0, 0.0, 0.0)         # car interior set origin (driver hip area); car front toward -Y
+CI_HUB = (0.0, -0.50, 0.92)        # steering wheel hub (local)
+CI_WHEEL_ROT = (-62.0, 0.0, 0.0)   # wheel pivot rotation (deg): local +Z points at the driver's chest
+
+
+def bag_mat():
+    if "bag" in _cache and _cache["bag"].name in bpy.data.materials:
+        return _cache["bag"]
+    m, nt, b = _mat("LL_bag")
+    b.inputs["Base Color"].default_value = lin("#ECEFF3"); b.inputs["Roughness"].default_value = 0.75
+    b.inputs["Sheen Weight"].default_value = 0.4
+    try:
+        b.inputs["Subsurface Weight"].default_value = 0.15
+    except Exception:
+        pass
+    _noise_bump(nt, b, 40, 0.06)
+    _cache["bag"] = m
+    return m
+
+
+def bag_xray_mat():
+    if "bag_x" in _cache and _cache["bag_x"].name in bpy.data.materials:
+        return _cache["bag_x"]
+    m, nt, b = _mat("LL_bag_x")
+    b.inputs["Base Color"].default_value = lin("#F0F3F7"); b.inputs["Roughness"].default_value = 0.6
+    b.inputs["Alpha"].default_value = 0.32
+    try:
+        m.blend_method = "BLEND"
+    except Exception:
+        pass
+    _cache["bag_x"] = m
+    return m
+
+
+def build_barrier(name="barrier", loc=(0, 0, 0), parent=None, font_path=None):
+    """Concrete crash barrier block, front face toward -Y at local y=0, with a steel face plate and amber/black stripes."""
+    root = empty(name, parent=parent, loc=loc)
+    conc = _flatmat("tr_conc", "#8E949C", 0.85, bump=(6, 0.15))
+    box("blk", (4.2, 2.0, 1.8), conc, bevel=0.03, parent=root, loc=(0, 1.0, 0.9))
+    box("face", (3.0, 0.08, 1.2), "steel", bevel=0.01, parent=root, loc=(0, -0.04, 0.75))
+    blk = _flatmat("tr_black", "#111317", 0.6)
+    for k in range(9):
+        box("stripe", (0.22, 0.02, 0.24), "amber_paint" if k % 2 == 0 else blk, parent=root, loc=(-1.76 + k * 0.44, -0.005, 1.62), rot=(0, R(35), 0))
+    box("stripe_band", (4.2, 0.012, 0.28), blk, parent=root, loc=(0, 0.004, 1.62))
+    return root
+
+
+def build_crash_track(font_path=None, loc=TR_LOC):
+    """Outdoor crash-test pad: light concrete apron, painted approach lane, barrier block at local y=TR_WALL_Y,
+    light towers and camera posts (generic, no lab name). Returns dict with root."""
+    T = {}
+    root = T["root"] = empty("crash_track", loc=loc)
+    pad = _flatmat("tr_pad", "#9AA0A8", 0.7, bump=(2.5, 0.12))
+    grass = _flatmat("tr_grass", "#5B6B3E", 0.95, bump=(30, 0.3))
+    box("pad", (16, 40, 0.1), pad, parent=root, loc=(0, -6, -0.05))
+    box("grass", (120, 120, 0.1), grass, parent=root, loc=(0, 0, -0.07))
+    for k in range(-14, 8):
+        box("seam", (16, 0.02, 0.004), "dark", parent=root, loc=(0, k * 2.0, 0.001))
+    for sx in (-1, 1):
+        box("lane", (0.14, 26, 0.004), "amber_paint", parent=root, loc=(sx * 1.4, -6, 0.003))
+    for k in range(6):
+        box("chev", (2.6, 0.18, 0.004), "white", parent=root, loc=(0, TR_WALL_Y - 2.2 - k * 1.2, 0.003))
+    T["barrier"] = build_barrier("tr_barrier", loc=(0, TR_WALL_Y, 0), parent=root, font_path=font_path)
+    for sx in (-1, 1):                                  # light towers
+        for y in (-14.0, 14.0):
+            cyl("pole", 0.07, 7.0, "steel", parent=root, loc=(sx * 7.5, y, 3.5))
+            box("lamp", (0.9, 0.35, 0.3), "dark", bevel=0.03, parent=root, loc=(sx * 7.3, y, 7.0))
+            box("lamp_glow", (0.8, 0.02, 0.22), "white_glow", parent=root, loc=(sx * 7.3, y - 0.18, 6.95))
+        cyl("campost", 0.05, 1.6, "dark", parent=root, loc=(sx * 4.6, TR_WALL_Y - 1.5, 0.8))
+        box("cam_body", (0.22, 0.3, 0.16), "dark", bevel=0.02, parent=root, loc=(sx * 4.6, TR_WALL_Y - 1.5, 1.68))
+        cyl("cam_lens", 0.05, 0.06, "glass_dark", along="y", parent=root, loc=(sx * 4.6, TR_WALL_Y - 1.68, 1.68))
+        box("tick", (0.3, 0.02, 0.02), "amber_glow", parent=root, loc=(sx * 4.6, TR_WALL_Y - 1.36, 1.78))
+    box("building", (14, 6, 4.5), "wall", parent=root, loc=(0, TR_WALL_Y + 12, 2.25))
+    box("bldg_led", (14, 0.03, 0.05), "amber_glow", parent=root, loc=(0, TR_WALL_Y + 8.98, 3.8))
+    return T
+
+
+def build_steering_wheel(name="wheel", parent=None, loc=(0, 0, 0), rot=(0, 0, 0)):
+    """Generic 3-spoke steering wheel in the local XY plane, airbag cover on the hub, local +Z toward the driver.
+    Returns (pivot, parts) with parts["cover"] (split hub cover pieces) and parts["hub"] (point, local 0,0,0)."""
+    piv = empty(name, parent=parent, loc=loc, rot=rot)
+    P = {}
+    torus(name + "_rim", 0.185, 0.018, "rubber", segs=72, rs=12, parent=piv)
+    for a in (0, 180, 270):
+        aa = R(a)
+        box(name + "_spoke", (0.15, 0.04, 0.016), "dark", bevel=0.006, parent=piv,
+            loc=(0.1 * math.cos(aa), 0.1 * math.sin(aa), 0.0), rot=(0, 0, aa))
+    cyl(name + "_hubbase", 0.085, 0.03, "dark", parent=piv, loc=(0, 0, -0.01), bevel=0.006)
+    cov = _flatmat("wheel_cover", "#1B1F26", 0.55, coat=0.2, bump=(120, 0.05))
+    P["cover_u"] = empty(name + "_cov_u", piv, (0, 0.075, 0.012))          # top flap hinged at the top edge
+    box(name + "_cov_u_m", (0.15, 0.075, 0.018), cov, bevel=0.008, parent=P["cover_u"], loc=(0, -0.0375, 0.0))
+    P["cover_d"] = empty(name + "_cov_d", piv, (0, -0.075, 0.012))
+    box(name + "_cov_d_m", (0.15, 0.075, 0.018), cov, bevel=0.008, parent=P["cover_d"], loc=(0, 0.0375, 0.0))
+    box(name + "_emblem", (0.03, 0.008, 0.004), "steel", parent=P["cover_d"], loc=(0, 0.045, 0.011))
+    cyl(name + "_column", 0.035, 0.32, "dark", parent=piv, loc=(0, 0, -0.17))
+    return piv, P
+
+
+def build_bag(name="bag", parent=None, material=None):
+    """Driver airbag: a unit-ish ellipsoid (ball r=1, 48x24) scaled by set_bag. Two dark vent rings on the sides."""
+    o = ball(name, 1.0, material or bag_mat(), parent=parent)
+    for sx in (-1, 1):
+        torus(name + "_vent", 0.16, 0.035, "dark", along="x", parent=o, loc=(sx * 0.985, 0.25, -0.1), segs=24, rs=8)
+    return o
+
+
+def set_bag(o, f, wobble=0.0, deflate=0.0, full=(0.3, 0.28, 0.17), z0=0.03):
+    """f 0..1 inflation (folded -> full), deflate 0..1 (full -> soft/flattened). Bag local Z out of the hub."""
+    f = max(0.0, min(1.0, f)); d = max(0.0, min(1.0, deflate))
+    if f <= 0.001:
+        o.hide_render = True
+        for c in o.children:
+            c.hide_render = True
+        return
+    o.hide_render = False
+    for c in o.children:
+        c.hide_render = False
+    sx = 0.06 + (full[0] - 0.06) * f
+    sz = 0.01 + (full[2] - 0.01) * f
+    sx *= 1.0 + 0.06 * d + wobble; sy = sx * full[1] / full[0]
+    sz *= 1.0 - 0.45 * d
+    o.scale = (sx, sy, sz)
+    o.location = (0, 0, z0 + sz)
+
+
+def build_child_seat(name="booster", parent=None, loc=(0, 0, 0)):
+    """Generic high-back booster seat (no brand), facing -Y."""
+    root = empty(name, parent=parent, loc=loc)
+    sh = _flatmat("cs_shell", "#0B2A5C", 0.5, coat=0.3)
+    pad = _flatmat("cs_pad", "#1E2533", 0.9, bump=(90, 0.15))
+    box(name + "_base", (0.42, 0.42, 0.12), sh, bevel=0.03, parent=root, loc=(0, 0, 0.06))
+    box(name + "_cush", (0.36, 0.38, 0.05), pad, bevel=0.02, parent=root, loc=(0, -0.01, 0.14))
+    box(name + "_back", (0.4, 0.1, 0.62), sh, bevel=0.03, parent=root, loc=(0, 0.2, 0.43), rot=(R(-8), 0, 0))
+    box(name + "_backpad", (0.32, 0.04, 0.5), pad, bevel=0.015, parent=root, loc=(0, 0.14, 0.43), rot=(R(-8), 0, 0))
+    for sx in (-1, 1):
+        box(name + "_wing", (0.05, 0.2, 0.22), sh, bevel=0.02, parent=root, loc=(sx * 0.2, 0.1, 0.7), rot=(R(-8), 0, 0))
+        box(name + "_arm", (0.05, 0.3, 0.12), sh, bevel=0.02, parent=root, loc=(sx * 0.21, 0.0, 0.22))
+        box(name + "_guide", (0.06, 0.03, 0.03), "amber_paint", parent=root, loc=(sx * 0.2, -0.02, 0.29))
+    return root
+
+
+def build_car_interior(font_path=None, loc=CI_LOC):
+    """Front cabin of a generic sedan, driver (Rivet) at local x=0 facing -Y (US left-hand drive: driver door on +X).
+    Open on the passenger side and above the beltline so cameras can look in. Dash, steering wheel with airbag
+    module, seats, center console, rear bench with a booster seat, roof, A-pillars, no glass.
+    Returns dict: root, wheel (pivot), wparts, bag, hub (world point)."""
+    C = {}
+    root = C["root"] = empty("car_in", loc=loc)
+    trim = _flatmat("ci_trim", "#23272E", 0.6, bump=(150, 0.05))
+    seat = _flatmat("ci_seat", "#1A1C22", 0.85, bump=(120, 0.12))
+    paint = _flatmat("ci_paint", "#3A4A63", 0.3, metal=0.6, coat=1.0)
+    xc = -0.38                                              # cabin center line (driver x=0, passenger x=-0.76)
+    box("floor", (1.6, 2.6, 0.04), "rubber", parent=root, loc=(xc, 0.25, -0.02))
+    box("tunnel", (0.22, 1.2, 0.12), trim, bevel=0.03, parent=root, loc=(xc, -0.3, 0.06))
+    box("ground", (40, 40, 0.1), _flatmat("tr_pad", "#9AA0A8", 0.7, bump=(2.5, 0.12)), parent=root, loc=(0, 0, -0.36))
+    # dash + instrument hood + center stack
+    box("dash", (1.6, 0.5, 0.32), trim, bevel=0.04, parent=root, loc=(xc, -0.98, 0.76))
+    box("dash_top", (1.6, 0.38, 0.06), trim, bevel=0.03, parent=root, loc=(xc, -0.92, 0.93), rot=(R(-6), 0, 0))
+    box("hood", (0.42, 0.18, 0.08), trim, bevel=0.03, parent=root, loc=(0, -0.8, 0.95))
+    box("cluster", (0.34, 0.02, 0.1), "glass_dark", parent=root, loc=(0, -0.72, 0.9), rot=(R(-15), 0, 0))
+    box("cluster_g", (0.12, 0.01, 0.012), "amber_glow", parent=root, loc=(-0.06, -0.712, 0.89), rot=(R(-15), 0, 0))
+    box("cluster_c", (0.06, 0.01, 0.012), "cyan_glow", parent=root, loc=(0.09, -0.712, 0.89), rot=(R(-15), 0, 0))
+    box("stack", (0.26, 0.3, 0.3), trim, bevel=0.03, parent=root, loc=(xc, -0.8, 0.6))
+    box("screen", (0.22, 0.02, 0.13), "glass_dark", parent=root, loc=(xc, -0.66, 0.75), rot=(R(-10), 0, 0))
+    box("screen_g", (0.18, 0.01, 0.02), "cyan_glow", parent=root, loc=(xc, -0.652, 0.77), rot=(R(-10), 0, 0))
+    box("pass_bag_line", (0.4, 0.01, 0.006), "dark", parent=root, loc=(-0.76, -0.735, 0.9))
+    box("console", (0.24, 0.7, 0.22), trim, bevel=0.03, parent=root, loc=(xc, 0.0, 0.2))
+    box("shifter", (0.04, 0.06, 0.1), "steel", bevel=0.01, parent=root, loc=(xc, -0.2, 0.36))
+    # seats (driver + passenger), headrests
+    for x in (0.0, -0.76):
+        box("seat_c", (0.52, 0.52, 0.1), seat, bevel=0.04, parent=root, loc=(x, 0.02, 0.41))
+        box("seat_b", (0.52, 0.12, 0.7), seat, bevel=0.04, parent=root, loc=(x, 0.32, 0.8), rot=(R(-12), 0, 0))
+        box("seat_h", (0.26, 0.1, 0.18), seat, bevel=0.04, parent=root, loc=(x, 0.42, 1.28), rot=(R(-12), 0, 0))
+        box("seat_base", (0.4, 0.4, 0.34), "dark", parent=root, loc=(x, 0.02, 0.18))
+    # rear bench + booster seat behind the passenger
+    box("rear_c", (1.5, 0.52, 0.12), seat, bevel=0.04, parent=root, loc=(xc, 1.02, 0.42))
+    box("rear_base", (1.5, 0.5, 0.36), "dark", parent=root, loc=(xc, 1.02, 0.18))
+    box("rear_b", (1.5, 0.12, 0.66), seat, bevel=0.04, parent=root, loc=(xc, 1.36, 0.8), rot=(R(-12), 0, 0))
+    C["booster"] = build_child_seat("booster", parent=root, loc=(-0.72, 1.0, 0.48))
+    # driver door (+X), beltline, armrest, B-pillar
+    box("door", (0.07, 1.3, 0.62), paint, bevel=0.02, parent=root, loc=(0.46, -0.1, 0.52))
+    box("door_trim", (0.03, 1.2, 0.5), trim, bevel=0.01, parent=root, loc=(0.42, -0.1, 0.55))
+    box("armrest", (0.07, 0.4, 0.05), seat, bevel=0.015, parent=root, loc=(0.39, 0.05, 0.62))
+    box("door_led", (0.01, 1.0, 0.01), "amber_glow", parent=root, loc=(0.405, -0.1, 0.78))
+    box("rear_door", (0.07, 1.0, 0.62), paint, bevel=0.02, parent=root, loc=(0.46, 1.08, 0.52))
+    box("b_pillar", (0.07, 0.1, 0.62), paint, parent=root, loc=(0.46, 0.58, 1.13))
+    box("rear_panel", (1.6, 0.08, 0.6), paint, parent=root, loc=(xc, 1.62, 0.6))
+    # windshield frame: cowl, A-pillars, header, roof
+    box("cowl", (1.6, 0.12, 0.05), paint, parent=root, loc=(xc, -1.2, 0.97))
+    for x in (0.44, -1.2):
+        box("a_pillar", (0.07, 0.08, 0.78), paint, parent=root, loc=(x, -0.95, 1.2), rot=(R(-48), 0, 0))
+    box("header", (1.6, 0.14, 0.06), paint, parent=root, loc=(xc, -0.66, 1.45))
+    box("roof", (1.6, 2.2, 0.05), paint, parent=root, loc=(xc, 0.48, 1.48))
+    box("headliner", (1.5, 2.1, 0.02), _flatmat("ci_liner", "#6A707A", 0.9), parent=root, loc=(xc, 0.48, 1.45))
+    box("mirror", (0.2, 0.03, 0.06), "dark", bevel=0.01, parent=root, loc=(xc, -0.62, 1.38))
+    # wheel + airbag
+    C["wheel"], C["wparts"] = build_steering_wheel("ci_wheel", parent=root, loc=CI_HUB, rot=CI_WHEEL_ROT)
+    C["bag"] = build_bag("ci_bag", parent=C["wheel"])
+    set_bag(C["bag"], 0.0)
+    C["hub"] = Vector(loc) + Vector(CI_HUB)
+    return C
+
+
+AB_INF = 0.035                      # inflator radius (module local, scale 1)
+
+
+def build_airbag_module(name="abm", loc=(0, 0, 0), scale=1.0, font_path=None):
+    """Lab cutaway of a driver airbag module, real size ~0.17 m at scale 1, standing so local +Z points up and the
+    cut faces -Y: housing cup, disc inflator (steel can, igniter, propellant pellets, filter ring, gas ports), folded
+    bag above it, wire from below. Returns dict of parts; particles are created by the scene."""
+    M = {}
+    root = M["root"] = empty(name, loc=loc)
+    root.scale = (scale,) * 3
+    a0, sw = -40.0, 260.0                                    # gap 220..320 deg faces -Y
+    cup = [(0.03, 0.0), (0.085, 0.0), (0.09, 0.05), (0.084, 0.05), (0.079, 0.006), (0.03, 0.006)]
+    lathe(name + "_cup", cup, "dark", a0=a0, sweep=sw, steps=60, parent=root)
+    can = [(0.0, 0.006), (AB_INF, 0.006), (AB_INF, 0.04), (0.0, 0.04), (0.0, 0.037), (AB_INF - 0.003, 0.037),
+           (AB_INF - 0.003, 0.009), (0.0, 0.009)]
+    lathe(name + "_can", can, "steel", a0=a0, sweep=sw, steps=60, parent=root)
+    flange = [(AB_INF, 0.016), (0.05, 0.016), (0.05, 0.02), (AB_INF, 0.02)]
+    lathe(name + "_flange", flange, "steel", a0=a0, sweep=sw, steps=60, parent=root)
+    M["ports"] = []
+    for k in range(12):
+        a = R(k * 30)
+        if 205 < k * 30 < 335:
+            continue
+        M["ports"].append(cyl(name + "_port", 0.0035, 0.006, "dark", along="x", parent=root,
+                              loc=(AB_INF * math.cos(a), AB_INF * math.sin(a), 0.031), rot=(0, 0, a)))
+    M["filter"] = lathe(name + "_filter", [(0.026, 0.01), (0.029, 0.01), (0.029, 0.036), (0.026, 0.036)],
+                        _flatmat("ab_filter", "#5A606A", 0.5, metal=1.0, bump=(400, 0.4)), a0=a0, sweep=sw, steps=48, parent=root)
+    M["igniter"] = cyl(name + "_ign", 0.006, 0.016, "dark", parent=root, loc=(0, 0, 0.017))
+    M["ign_tip"] = ball(name + "_igtip", 0.0055, "dark", parent=root, loc=(0, 0, 0.026))
+    M["pellets"] = []
+    for k in range(26):
+        a = R(k * 360 / 26 * 2.3 % 360)
+        if 215 < math.degrees(a) % 360 < 325:
+            continue
+        r = 0.012 + 0.011 * ((k * 7) % 5) / 4
+        z = 0.013 + 0.02 * ((k * 3) % 4) / 3
+        M["pellets"].append(cyl(name + "_pel", 0.0034, 0.0025, _flatmat("ab_pel", "#6E5A3C", 0.6), parent=root,
+                                loc=(r * math.cos(a), r * math.sin(a), z), rot=(R(20 * k), R(13 * k), 0)))
+    M["wire"] = cyl(name + "_wire", 0.0022, 0.12, "dark", parent=root, loc=(0, 0, -0.054))
+    M["bag"] = build_bag(name + "_bag", parent=root, material=bag_xray_mat())
+    return M
