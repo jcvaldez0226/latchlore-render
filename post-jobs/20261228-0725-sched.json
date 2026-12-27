@@ -1,0 +1,53 @@
+{
+  "type": "posts",
+  "posts": [
+    {
+      "ref": "005-facebook",
+      "service": "facebook",
+      "text": "What if you pulled an airplane door handle mid-flight? It wouldn't budge. Cabin pressure pushes over 24,000 lb (10,900 kg) against a plug door that's bigger than its frame, so the harder the cabin pushes, the tighter it seals. Did you know this? 👇 #howitworks #aviation #airplane #engineering #science",
+      "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/005-plane-door-midair/plane-door-midair.mp4",
+      "dueAt": "2026-12-29T09:30:00+08:00",
+      "metadata": {
+        "facebook": {
+          "type": "reel"
+        }
+      }
+    },
+    {
+      "ref": "005-tiktok",
+      "service": "tiktok",
+      "text": "What happens if you pull a plane's door handle at 35,000 feet? ✈️ Over 24,000 pounds of air pressure says no. Would you have guessed? #howitworks #aviation #airplane #science #fyp",
+      "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/005-plane-door-midair/plane-door-midair.mp4",
+      "dueAt": "2026-12-29T10:30:00+08:00",
+      "metadata": {
+        "tiktok": {
+          "isAiGenerated": true
+        }
+      }
+    },
+    {
+      "ref": "006-facebook",
+      "service": "facebook",
+      "text": "Why is a garage door spring so dangerous? It's quietly holding up several hundred pounds of door. Each time the door closes, the spring twists tight and stores energy. After about 10,000 cycles (around 7 years), it can snap with a bang like a gunshot. Leave it to the pros! Ever heard one go? 👇 #howitworks #garagedoor #homeowner #engineering #safety",
+      "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/006-garage-door-spring/garage-door-spring.mp4",
+      "dueAt": "2026-12-29T11:30:00+08:00",
+      "metadata": {
+        "facebook": {
+          "type": "reel"
+        }
+      }
+    },
+    {
+      "ref": "006-tiktok",
+      "service": "tiktok",
+      "text": "That spring above your garage door is a coiled-up hammer 🔨 Several hundred pounds of door, about 10,000 cycles, then BANG. Ever heard one snap? #howitworks #garagedoor #homeowner #safety #fyp",
+      "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/006-garage-door-spring/garage-door-spring.mp4",
+      "dueAt": "2026-12-29T12:30:00+08:00",
+      "metadata": {
+        "tiktok": {
+          "isAiGenerated": true
+        }
+      }
+    }
+  ]
+}
