@@ -1,0 +1,30 @@
+{
+  "job": {
+    "out_name": "008-pressure-cooker-valve",
+    "scene": "render-jobs/scenes/008-pressure-cooker-valve.py",
+    "fps": 24,
+    "duration": 50.3,
+    "res": [
+      1080,
+      1920
+    ],
+    "samples": 24,
+    "assets": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr",
+        "name": "sky.hdr"
+      }
+    ]
+  },
+  "gpu": "Tesla T4, 15360 MiB\nTesla T4, 15360 MiB",
+  "assets_ok": [
+    "sky.hdr"
+  ],
+  "blender": "5.3.1",
+  "mp4": "008-pressure-cooker-valve.mp4",
+  "mp4_bytes": 43310495,
+  "frames": 1207,
+  "sec_per_frame_first": 9.39,
+  "sec_per_frame_avg": 2.63,
+  "total_s": 3320.6
+}
