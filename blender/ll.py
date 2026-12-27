@@ -1340,3 +1340,285 @@ def build_extension_spring_set(font_path=None, x=GD_W / 2 + 0.2):
         o.rotation_euler = (0, 0, R(90))   # helix runs along local X; turn it to run along Y
     P["springs"] = [sa, sbp]
     return P
+
+# ---------------------------------------------------------------- mountain highway + runaway truck ramp (007)
+# Local frame of the highway root: road runs along +Y (downhill direction), road surface z=0, lanes at x=+-1.8.
+# The scene tilts the root by the grade (rotation about X) so the road really goes downhill toward +Y.
+# Escape ramp: approach lane bends off to the right from y=RMP_Y0-40, gravel arrester bed centred at x=RMP_X from
+# y=RMP_Y0, climbing RMP_SLOPE (local) and RMP_DEPTH deep; the left side of the bed is a cutaway (gravel visible).
+RMP_X, RMP_Y0, RMP_LEN, RMP_W, RMP_SLOPE, RMP_DEPTH = 10.0, 60.0, 120.0, 8.0, 0.10, 0.9
+
+
+def ramp_z(y):
+    """Local height of the gravel bed surface at y (0 before the bed starts)."""
+    return max(0.0, y - RMP_Y0) * RMP_SLOPE
+
+
+def _road_mats():
+    asphalt = _flatmat("asphalt", "#2A2C30", 0.8, bump=(160, 0.25))
+    gravel = _flatmat("gravel", "#8F8676", 0.85, bump=(260, 0.9))
+    rock = _flatmat("rock", "#5E5F63", 0.9, bump=(4, 0.6))
+    grass = _flatmat("dry_grass", "#6E6A3A", 0.95, bump=(90, 0.4))
+    pine = _flatmat("pine", "#1E3A26", 0.9, bump=(30, 0.5))
+    bark = _flatmat("bark", "#3B2A1E", 0.9)
+    paint_w = _flatmat("line_white", "#E8E8E2", 0.6)
+    paint_y = _flatmat("line_yellow", "#E0A21A", 0.6)
+    sign_y = _flatmat("sign_yellow", "#F2B21B", 0.45)
+    sign_k = _flatmat("sign_black", "#0B0B0C", 0.6)
+    snow = _flatmat("snow", "#DDE3EA", 0.7, bump=(6, 0.3))
+    return dict(asphalt=asphalt, gravel=gravel, rock=rock, grass=grass, pine=pine, bark=bark, paint_w=paint_w,
+                paint_y=paint_y, sign_y=sign_y, sign_k=sign_k, snow=snow)
+
+
+def build_pine(loc, h=8.0, parent=None):
+    M = _road_mats()
+    t = empty("pine", parent, loc)
+    cyl("trunk", 0.18, h * 0.3, M["bark"], segs=8, parent=t, loc=(0, 0, h * 0.15))
+    for k in range(3):
+        cyl("crown", h * (0.26 - 0.06 * k), h * 0.42, M["pine"], r2=0.0, segs=10, parent=t, loc=(0, 0, h * (0.36 + 0.2 * k)))
+    return t
+
+
+def build_road_sign(lines, loc, parent=None, font_path=None, w=2.6, h=1.6, rot_z=0.0, post_h=2.2):
+    """Yellow rectangular warning sign facing -Y (toward traffic coming along +Y) on two posts."""
+    M = _road_mats()
+    s = empty("sign", parent, loc, (0, 0, rot_z))
+    for sx in (-1, 1):
+        box("post", (0.08, 0.08, post_h + h), "steel", parent=s, loc=(sx * w * 0.35, 0.05, (post_h + h) / 2))
+    box("panel", (w, 0.04, h), M["sign_y"], bevel=0.03, parent=s, loc=(0, 0, post_h + h / 2))
+    box("border", (w - 0.12, 0.045, h - 0.12), M["sign_k"], parent=s, loc=(0, 0.002, post_h + h / 2))
+    box("inner", (w - 0.2, 0.05, h - 0.2), M["sign_y"], parent=s, loc=(0, 0.0, post_h + h / 2))
+    n = len(lines); lh = (h - 0.3) / n
+    for i, ln in enumerate(lines):
+        text("sign_txt", ln, min(lh * 0.85, 0.5), "white", font_path, extrude=0.005, parent=s,
+             loc=(0, -0.03, post_h + h - 0.15 - lh * (i + 0.5)), rot=(R(90), 0, 0)).data.materials[0] = M["sign_k"]
+    return s
+
+
+def build_mountain_highway(font_path=None, y0=-120.0, y1=320.0):
+    """Two-lane mountain highway with shoulders, guardrail, pines, mountains and the runaway truck ramp. Returns parts."""
+    M = _road_mats()
+    P = {}
+    P["root"] = root = empty("highway")
+    L = y1 - y0; yc = (y0 + y1) / 2
+    box("terrain", (400, L + 200, 0.2), M["grass"], parent=root, loc=(0, yc, -0.45))
+    box("road", (8.6, L, 0.1), M["asphalt"], parent=root, loc=(0, yc, -0.05))
+    for sx in (-1, 1):
+        box("edge", (0.15, L, 0.012), M["paint_w"], parent=root, loc=(sx * 3.75, yc, 0.004))
+        box("shoulder", (2.0, L, 0.08), M["gravel"], parent=root, loc=(sx * 5.3, yc, -0.08))
+    for k in range(int(L / 12)):
+        y = y0 + k * 12 + 3
+        box("dash", (0.13, 3.0, 0.012), M["paint_y"], parent=root, loc=(-0.08, y, 0.004))
+        box("dash", (0.13, 3.0, 0.012), M["paint_y"], parent=root, loc=(0.08, y, 0.004))
+    # guardrail on the left (drop-off side) with posts
+    box("rail", (0.06, L, 0.32), "steel", parent=root, loc=(-6.2, yc, 0.62))
+    for k in range(int(L / 4)):
+        box("rail_post", (0.1, 0.1, 0.8), "dark", parent=root, loc=(-6.25, y0 + k * 4, 0.4))
+    # rock cut on the right before the ramp, slope on the left
+    box("cut", (6.0, RMP_Y0 - 30 - y0, 9.0), M["rock"], parent=root, loc=(9.5, (y0 + RMP_Y0 - 30) / 2, 3.6), rot=(0, R(-18), 0))
+    # approach lane (asphalt wedge) from the right lane to the bed
+    ya, yb = RMP_Y0 - 40, RMP_Y0
+    for k in range(10):
+        u0, u1 = k / 10, (k + 1) / 10
+        xa = 1.8 + (RMP_X - 1.8) * (u0 * u0 * (3 - 2 * u0)); xb = 1.8 + (RMP_X - 1.8) * (u1 * u1 * (3 - 2 * u1))
+        box("approach", (abs(xb - xa) + 6.0, (yb - ya) / 10 + 0.2, 0.1), M["asphalt"], parent=root,
+            loc=((xa + xb) / 2, ya + (yb - ya) * (u0 + u1) / 2, -0.049))
+    box("approach_pad", (RMP_W + 2, 8, 0.1), M["asphalt"], parent=root, loc=(RMP_X, RMP_Y0 - 4, -0.048))
+    # gravel arrester bed: tilted slab, top surface z = ramp_z(y)
+    ang = math.atan(RMP_SLOPE); Lb = RMP_LEN / math.cos(ang)
+    bed = empty("bed", root, (RMP_X, RMP_Y0, 0), (math.degrees(ang), 0, 0))
+    P["bed"] = bed
+    box("gravel_bed", (RMP_W, Lb, RMP_DEPTH), M["gravel"], parent=bed, loc=(0, Lb / 2, -RMP_DEPTH / 2))
+    box("bed_floor", (RMP_W + 0.6, Lb, 0.25), "concrete", parent=bed, loc=(0, Lb / 2, -RMP_DEPTH - 0.12))
+    box("curb_r", (0.6, Lb, RMP_DEPTH + 0.5), "concrete", parent=bed, loc=(RMP_W / 2 + 0.3, Lb / 2, -RMP_DEPTH / 2 + 0.2))
+    for k in range(int(Lb / 20)):                                   # amber delineator posts along the right curb
+        cyl("delin", 0.05, 1.2, "white", segs=8, parent=bed, loc=(RMP_W / 2 + 0.3, 10 + k * 20, 0.95))
+        box("delin_r", (0.06, 0.02, 0.18), "amber_glow", parent=bed, loc=(RMP_W / 2 + 0.3, 10 + k * 20 - 0.05, 1.4))
+    box("berm", (14, Lb, 2.0), M["grass"], parent=bed, loc=(RMP_W / 2 + 7.6, Lb / 2, -0.6))
+    box("hill", (RMP_W + 30, Lb, 14.0), M["grass"], parent=bed, loc=(9.0, Lb / 2, -RMP_DEPTH - 0.25 - 7.0 - 0.01))
+    # left fill with a removable window (fill_gap) where the gravel cross-section shows in the depth shot
+    g0, g1 = 26.0, 40.0
+    for a, b in ((0.0, g0), (g1, Lb)):
+        box("fill_l", (6.0, b - a, 14.0), M["grass"], parent=bed, loc=(-RMP_W / 2 - 3.0, (a + b) / 2, 0.05 - 7.0))
+    P["fill_gap"] = box("fill_gap", (6.0, g1 - g0, 14.0), M["grass"], parent=bed, loc=(-RMP_W / 2 - 3.0, (g0 + g1) / 2, 0.05 - 7.0))
+    box("gap_ground", (6.0, g1 - g0, 12.0), M["grass"], parent=bed, loc=(-RMP_W / 2 - 3.0, (g0 + g1) / 2, -RMP_DEPTH - 0.6 - 6.0))
+    P["gap"] = (g0, g1)
+    # signs
+    P["sign_grade"] = build_road_sign(["6% GRADE", "NEXT 5 MILES"], (5.2, -60, 0), root, font_path, w=2.6, h=1.6)
+    P["sign_ramp"] = build_road_sign(["RUNAWAY", "TRUCK RAMP"], (5.4, RMP_Y0 - 70, 0), root, font_path, w=2.8, h=1.7)
+    P["sign_ramp2"] = build_road_sign(["RUNAWAY", "TRUCK RAMP"], (RMP_X - 6.6, RMP_Y0 - 6, 0), root, font_path, w=2.2, h=1.4, rot_z=0)
+    # pines, mountains
+    import random
+    rnd = random.Random(7)
+    for k in range(70):
+        side = -1 if k % 2 else 1
+        x = side * rnd.uniform(9, 45) + (12 if side > 0 else 0)
+        y = rnd.uniform(y0 + 20, y1 - 20)
+        if side > 0 and abs(x - RMP_X) < 16 and y > RMP_Y0 - 45:
+            x += 22
+        build_pine((x, y, -0.35), rnd.uniform(7, 13), root)
+    tex = bpy.data.textures.get("mtn_noise") or bpy.data.textures.new("mtn_noise", "CLOUDS")
+    tex.noise_scale = 60.0; tex.noise_depth = 4
+    for k, (x, y, r, h) in enumerate([(-160, 260, 140, 120), (40, 420, 180, 150), (220, 300, 150, 110), (-60, 520, 220, 170),
+                                      (-260, 120, 120, 90), (260, 80, 120, 80)]):
+        m = ball("mtn", 1.0, M["rock"], scale=(r, r * 0.8, h), parent=root, loc=(x, y, -h * 0.15))
+        md = m.modifiers.new("disp", "DISPLACE"); md.texture = tex; md.strength = h * 0.35; md.mid_level = 0.5
+        md.texture_coords = "LOCAL"
+    return P
+
+
+def build_truck_wheel(name, parent, loc, dual=False, side=1):
+    """Truck wheel (radius 0.51) spinning about local X. Returns the spin empty."""
+    w = empty(name, parent, loc)
+    offs = (0.0,) if not dual else (-0.16, 0.16)
+    for dx in offs:
+        cyl("tire", 0.51, 0.28, "rubber", along="x", segs=40, parent=w, loc=(dx, 0, 0), bevel=0.04)
+        cyl("rim", 0.3, 0.29, "steel", along="x", segs=32, parent=w, loc=(dx, 0, 0))
+    cyl("hub", 0.12, 0.33 if not dual else 0.62, "dark", along="x", segs=16, parent=w)
+    for k in range(4):
+        box("lug", (0.31 if not dual else 0.64, 0.05, 0.05), "dark", parent=w, loc=(0, 0.19 * math.cos(k * 1.571), 0.19 * math.sin(k * 1.571)))
+    return w
+
+
+def build_semi_truck(font_path=None, rivet_seat=True):
+    """Generic conventional semi (no brand): long hood, sleeper cab, 53-ft-class box trailer. Faces +Y, ground z=0,
+    steer axle at y=0. The cab is a hollow shell (camera can sit inside). Returns parts dict."""
+    P = {"wheels": [], "drums": []}
+    P["root"] = root = empty("semi")
+    paint = _flatmat("truck_red", "#7E1A16", 0.3, coat=0.8)
+    chrome = _flatmat("chrome", "#E8EAEE", 0.08, metal=1.0)
+    trailer_m = _flatmat("trailer", "#D9DCE0", 0.45, bump=(20, 0.02))
+    glass = _flatmat("cab_glass", "#0E141C", 0.05, coat=1.0)
+    seat = _flatmat("seat", "#1A1C22", 0.8, bump=(120, 0.1))
+    fl, rf = 1.25, 3.15                                            # cab floor, roof
+    # chassis
+    box("frame", (1.0, 12.0, 0.3), "dark", parent=root, loc=(0, -4.2, 0.95))
+    # hood + grille + bumper
+    box("hood", (2.1, 2.3, 1.0), paint, bevel=0.15, parent=root, loc=(0, 1.15, 1.55))
+    box("grille", (1.2, 0.08, 0.95), chrome, bevel=0.03, parent=root, loc=(0, 2.32, 1.5))
+    for k in range(8):
+        box("grille_bar", (1.1, 0.1, 0.03), "dark", parent=root, loc=(0, 2.35, 1.12 + k * 0.11))
+    box("bumper", (2.5, 0.3, 0.35), chrome, bevel=0.05, parent=root, loc=(0, 2.45, 0.75))
+    for sx in (-1, 1):
+        box("fender", (0.45, 1.6, 0.25), paint, bevel=0.1, parent=root, loc=(sx * 1.08, 0.2, 1.05))
+        cyl("headlamp", 0.11, 0.06, "white_glow", along="y", parent=root, loc=(sx * 0.85, 2.33, 1.35))
+        cyl("stack", 0.09, 2.6, chrome, segs=16, parent=root, loc=(sx * 1.2, -2.0, 2.7))
+        cyl("tank", 0.33, 1.4, chrome, along="y", segs=28, parent=root, loc=(sx * 0.95, -1.4, 0.78))
+    # cab shell: floor, back, roof, sides with windows, open windshield frame, dash
+    cab = empty("cab", root, (0, 0, 0)); P["cab"] = cab
+    box("cab_floor", (2.4, 1.9, 0.08), "dark", parent=cab, loc=(0, -0.95, fl))
+    box("cab_back", (2.4, 0.08, rf - fl), paint, parent=cab, loc=(0, -1.9, (fl + rf) / 2))
+    box("cab_roof", (2.4, 1.95, 0.1), paint, bevel=0.04, parent=cab, loc=(0, -0.95, rf))
+    box("cab_lower_front", (2.4, 0.08, 2.05 - fl), paint, parent=cab, loc=(0, 0.0, (fl + 2.05) / 2))
+    for sx in (-1, 1):
+        box("cab_side_low", (0.08, 1.9, 2.1 - fl), paint, parent=cab, loc=(sx * 1.2, -0.95, (fl + 2.1) / 2))
+        box("cab_side_back", (0.08, 0.5, rf - 2.1), paint, parent=cab, loc=(sx * 1.2, -1.65, (2.1 + rf) / 2))
+        box("cab_pillar", (0.08, 0.12, rf - 2.05), paint, parent=cab, loc=(sx * 1.16, 0.0, (2.05 + rf) / 2))
+        box("cab_side_glass", (0.02, 1.3, rf - 2.2), glass, parent=cab, loc=(sx * 1.2, -0.75, (2.1 + rf) / 2 - 0.02))
+        box("mirror", (0.08, 0.15, 0.45), chrome, parent=cab, loc=(sx * 1.45, 0.05, 2.4))
+    box("cab_center_post", (0.08, 0.08, rf - 2.05), paint, parent=cab, loc=(0, 0.0, (2.05 + rf) / 2))
+    box("dash", (2.3, 0.45, 0.25), "dark", bevel=0.04, parent=cab, loc=(0, -0.28, 1.95))
+    box("dash_glow", (0.5, 0.02, 0.1), "amber_soft", parent=cab, loc=(-0.55, -0.51, 1.98))
+    P["speedo"] = text("speedo", "55", 0.07, "amber_glow", font_path, extrude=0.002, parent=cab, loc=(-0.55, -0.525, 1.98), rot=(R(80), 0, 0))
+    col = empty("steer_col", cab, (-0.55, -0.45, 2.15), (-55, 0, 0))
+    cyl("column", 0.03, 0.4, "dark", parent=col, loc=(0, 0, -0.1))
+    P["wheel_root"] = sw = empty("steer_wheel", col, (0, 0, -0.32))
+    torus("steer", 0.22, 0.018, "dark", parent=sw)
+    box("spoke", (0.42, 0.03, 0.02), "dark", parent=sw)
+    box("seat_base", (0.55, 0.55, 0.45), seat, bevel=0.04, parent=cab, loc=(-0.55, -1.35, fl + 0.225))
+    box("seat_back", (0.55, 0.12, 0.75), seat, bevel=0.04, parent=cab, loc=(-0.55, -1.68, fl + 0.8))
+    box("seat_base2", (0.55, 0.55, 0.45), seat, bevel=0.04, parent=cab, loc=(0.55, -1.35, fl + 0.225))
+    P["gear"] = g = empty("gear_lever", cab, (-0.1, -1.0, fl + 0.05))
+    cyl("lever", 0.014, 0.75, "steel", parent=g, loc=(0, 0, 0.37))
+    ball("knob", 0.045, "dark", parent=g, loc=(0, 0, 0.76))
+    P["pedal"] = build_pedal(loc=(-0.655, -0.62, fl + 0.04))
+    P["pedal"].parent = cab
+    # sleeper
+    box("sleeper", (2.4, 1.8, 2.8), paint, bevel=0.1, parent=root, loc=(0, -2.85, 2.4))
+    box("fairing", (2.3, 1.2, 0.7), paint, bevel=0.2, parent=root, loc=(0, -1.6, 3.5))
+    # wheels (steer single, two drive axles dual) + brake drum glow discs behind the drive rims
+    for sx in (-1, 1):
+        P["wheels"].append(build_truck_wheel("w_steer", root, (sx * 1.0, 0.0, 0.51)))
+        for ay in (-3.6, -4.9):
+            w = build_truck_wheel("w_drive", root, (sx * 0.92, ay, 0.51), dual=True)
+            P["wheels"].append(w)
+            d = cyl("drum_glow", 0.27, 0.03, "dark", along="x", segs=24, parent=root, loc=(sx * 1.24, ay, 0.51))
+            P["drums"].append(d)
+    # trailer
+    tr = empty("trailer", root, (0, 0, 0)); P["trailer"] = tr
+    box("box", (2.6, 13.6, 2.9), trailer_m, bevel=0.03, parent=tr, loc=(0, -10.2, 2.75))
+    box("stripe", (2.62, 13.6, 0.12), "amber_paint", parent=tr, loc=(0, -10.2, 1.45))
+    box("skirt", (2.5, 13.0, 0.3), "dark", parent=tr, loc=(0, -10.2, 1.2))
+    for sx in (-1, 1):
+        for ay in (-14.6, -15.9):
+            w = build_truck_wheel("w_trl", tr, (sx * 0.92, ay, 0.51), dual=True)
+            P["wheels"].append(w)
+            d = cyl("drum_glow", 0.27, 0.03, "dark", along="x", segs=24, parent=tr, loc=(sx * 1.24, ay, 0.51))
+            P["drums"].append(d)
+    for sx in (-1, 1):
+        box("tail", (0.2, 0.05, 0.1), "amber_glow", parent=tr, loc=(sx * 1.0, -17.01, 1.5))
+    return P
+
+
+def build_brake_drum(font_path=None):
+    """Cutaway truck drum brake facing -Y (open side toward the camera): drum, two shoes with linings, S-cam,
+    anchor pin, return spring, hub. Drum radius ~0.21 m. Returns parts dict (drum is scaled for 'expansion')."""
+    P = {}
+    P["root"] = root = empty("drum_brake", rot=(-90, 0, 0))      # lathe axis Z -> world Y (open side at -Y)
+    P["drum"] = drum = empty("drum", root)
+    prof = [(0.206, -0.11), (0.235, -0.11), (0.24, -0.09), (0.24, 0.1), (0.235, 0.12), (0.06, 0.12), (0.06, 0.1), (0.206, 0.1)]
+    P["drum_mesh"] = lathe("drum_shell", prof, "steel", a0=-30, sweep=300, steps=100, parent=drum)
+    for k in range(8):
+        a = R(k * 45)
+        cyl("fin", 0.008, 0.2, "dark", segs=8, parent=drum, loc=(0.245 * math.cos(a), 0.245 * math.sin(a), 0.0))
+    lathe("hub", [(0.02, -0.02), (0.07, -0.02), (0.07, 0.16), (0.02, 0.16)], "dark", parent=root)
+    P["shoes"] = []; P["linings"] = []
+    for k, a0 in enumerate((15, 195)):
+        sh = lathe("shoe", [(0.15, -0.055), (0.17, -0.055), (0.17, 0.055), (0.15, 0.055)], "dark", a0=a0, sweep=150, steps=40, parent=root)
+        ln = lathe("lining", [(0.17, -0.05), (0.205, -0.05), (0.205, 0.05), (0.17, 0.05)], _flatmat("lining", "#4A3B30", 0.95, bump=(200, 0.4)),
+                   a0=a0 + 4, sweep=142, steps=40, parent=root)
+        lathe("web", [(0.08, -0.008), (0.15, -0.008), (0.15, 0.008), (0.08, 0.008)], "dark", a0=a0 + 10, sweep=130, steps=30, parent=root)
+        P["shoes"].append(sh); P["linings"].append(ln)
+    cyl("anchor", 0.022, 0.13, "steel", parent=root, loc=(-0.16, 0, 0))
+    P["cam"] = cam = empty("s_cam", root, (0.165, 0, 0))
+    box("cam_lobe", (0.07, 0.03, 0.11), "amber_paint", bevel=0.01, parent=cam)
+    cyl("camshaft", 0.018, 0.4, "steel", parent=cam, loc=(0, 0, 0.2))
+    cyl("spring", 0.012, 0.26, "amber_paint", along="y", parent=root, loc=(0.0, 0.0, -0.045))
+    return P
+
+
+def build_gravel_patch(loc=(0, 0, 0), size=(0.9, 0.7), r=0.011, parent=None, seed=3, hi=0):
+    """Macro patch of rounded, near-single-size pea gravel: linked-mesh spheres (cheap instances) on a gravel slab.
+    Returns (root, stones list, highlighted stones list)."""
+    import random
+    rnd = random.Random(seed)
+    root = empty("gravel_patch", parent, loc)
+    box("patch_base", (size[0] + 0.2, size[1] + 0.2, 0.04), _road_mats()["gravel"], parent=root, loc=(0, 0, -0.02))
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=7, radius=1.0)
+    me = bpy.data.meshes.new("stone"); bm.to_mesh(me); bm.free()
+    for p in me.polygons:
+        p.use_smooth = True
+    cols = [_flatmat("stone_a", "#9A9184", 0.55, bump=(30, 0.2)), _flatmat("stone_b", "#7C746A", 0.6, bump=(30, 0.2)),
+            _flatmat("stone_c", "#B2A897", 0.5, bump=(30, 0.2))]
+    stones, hl = [], []
+    n = int(size[0] / (2 * r)); m = int(size[1] / (2 * r))
+    for i in range(n):
+        for j in range(m):
+            for layer in (0, 1):
+                if layer and rnd.random() < 0.35:
+                    continue
+                o = link(bpy.data.objects.new("stone", me))
+                o.parent = root
+                x = -size[0] / 2 + (i + 0.5 + (0.5 if layer else 0)) * 2 * r + rnd.uniform(-0.2, 0.2) * r
+                y = -size[1] / 2 + (j + 0.5 + (0.5 if layer else 0)) * 2 * r + rnd.uniform(-0.2, 0.2) * r
+                s = r * rnd.uniform(0.85, 1.1)
+                o.location = (x, y, s * (0.9 + 1.35 * layer)); o.scale = (s, s * rnd.uniform(0.9, 1.05), s * rnd.uniform(0.85, 1.0))
+                o.rotation_euler = (rnd.random() * 6, rnd.random() * 6, rnd.random() * 6)
+                o.data = me
+                stones.append(o)
+                o["mat"] = rnd.randrange(3)
+    # per-object material via object-linked slot
+    me.materials.append(cols[0])
+    for o in stones:
+        o.material_slots[0].link = "OBJECT"; o.material_slots[0].material = cols[o["mat"]]
+    return root, stones
