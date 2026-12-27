@@ -1,0 +1,30 @@
+{
+  "job": {
+    "out_name": "007-runaway-truck-ramp",
+    "scene": "render-jobs/scenes/007-runaway-truck-ramp.py",
+    "fps": 24,
+    "duration": 50.1,
+    "res": [
+      1080,
+      1920
+    ],
+    "samples": 24,
+    "assets": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr",
+        "name": "sky.hdr"
+      }
+    ]
+  },
+  "gpu": "Tesla T4, 15360 MiB\nTesla T4, 15360 MiB",
+  "assets_ok": [
+    "sky.hdr"
+  ],
+  "blender": "5.3.1",
+  "mp4": "007-runaway-truck-ramp.mp4",
+  "mp4_bytes": 47596213,
+  "frames": 1202,
+  "sec_per_frame_first": 11.46,
+  "sec_per_frame_avg": 7.02,
+  "total_s": 8962.6
+}
