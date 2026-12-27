@@ -1,0 +1,77 @@
+{
+ "job": "20261227-2130-sched.json",
+ "type": "posts",
+ "posts": [
+  {
+   "ref": "002-facebook",
+   "service": "facebook",
+   "http": 200,
+   "ok": true,
+   "status": "scheduled",
+   "dueAt": "2026-12-27T23:30:00.000Z"
+  },
+  {
+   "ref": "003-facebook",
+   "service": "facebook",
+   "http": 200,
+   "ok": true,
+   "status": "scheduled",
+   "dueAt": "2026-12-28T01:30:00.000Z"
+  },
+  {
+   "ref": "004-facebook",
+   "service": "facebook",
+   "http": 200,
+   "ok": true,
+   "status": "scheduled",
+   "dueAt": "2026-12-28T03:30:00.000Z"
+  },
+  {
+   "ref": "002-tiktok",
+   "service": "tiktok",
+   "http": 200,
+   "ok": true,
+   "status": "scheduled",
+   "dueAt": "2026-12-27T23:45:00.000Z"
+  },
+  {
+   "ref": "003-tiktok",
+   "service": "tiktok",
+   "http": 200,
+   "ok": true,
+   "status": "scheduled",
+   "dueAt": "2026-12-28T02:30:00.000Z"
+  },
+  {
+   "ref": "004-tiktok",
+   "service": "tiktok",
+   "http": 200,
+   "ok": true,
+   "status": "scheduled",
+   "dueAt": "2026-12-28T04:30:00.000Z"
+  },
+  {
+   "ref": "002-youtube",
+   "service": "youtube",
+   "http": 200,
+   "ok": true,
+   "status": "scheduled",
+   "dueAt": "2026-12-28T01:00:00.000Z"
+  },
+  {
+   "ref": "003-youtube",
+   "service": "youtube",
+   "http": 200,
+   "ok": false,
+   "error": "You have already scheduled the maximum number of posts YouTube allows in a day (1). Please consider scheduling this post for another day."
+  },
+  {
+   "ref": "004-youtube",
+   "service": "youtube",
+   "http": 200,
+   "ok": true,
+   "status": "scheduled",
+   "dueAt": "2026-12-29T01:00:00.000Z"
+  }
+ ]
+}
