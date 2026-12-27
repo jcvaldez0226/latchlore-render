@@ -1,0 +1,19 @@
+{
+ "type": "posts",
+ "posts": [
+  {
+   "ref": "003-youtube",
+   "service": "youtube",
+   "text": "There's no one else at the controls, so how does a train know its engineer passed out? Old trains used a dead man's pedal. Modern locomotives add an alerter: every throttle, brake or horn move resets a timer (about 40 seconds at 60 mph in the U.S.). If nothing moves, an alarm goes off, and if there's still no response, the train cuts power and brakes itself to a stop.\n\nWould you trust a train to stop itself? Tell us below.\n\n#shorts #howitworks #trains #railroad #engineering #safety",
+   "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/003-train-driver-passes-out/train-driver-passes-out.mp4",
+   "dueAt": "2026-12-30T09:00:00+08:00",
+   "metadata": {
+    "youtube": {
+     "title": "What if a train driver passes out? #shorts",
+     "categoryId": "27",
+     "madeForKids": false
+    }
+   }
+  }
+ ]
+}
