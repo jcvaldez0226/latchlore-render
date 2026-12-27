@@ -1622,3 +1622,217 @@ def build_gravel_patch(loc=(0, 0, 0), size=(0.9, 0.7), r=0.011, parent=None, see
     for o in stones:
         o.material_slots[0].link = "OBJECT"; o.material_slots[0].material = cols[o["mat"]]
     return root, stones
+
+
+# ---------------------------------------------------------------- 008: kitchen + stovetop pressure cooker
+
+KT_Z = 0.92                     # countertop height
+PC_LOC = (0.0, 0.55, KT_Z + 0.012)   # cooker base on the front-centre burner
+PC_R, PC_H = 0.114, 0.17        # pot inner radius (9 in lid), pot height
+
+
+def steam_mat():
+    if "steam" in _cache and _cache["steam"].name in bpy.data.materials:
+        return _cache["steam"]
+    m, nt, b = _mat("LL_steam")
+    b.inputs["Base Color"].default_value = lin(WHITE); b.inputs["Roughness"].default_value = 0.9
+    b.inputs["Alpha"].default_value = 0.25
+    b.inputs["Emission Color"].default_value = lin(WHITE); b.inputs["Emission Strength"].default_value = 0.4
+    try:
+        m.blend_method = "BLEND"
+    except Exception:
+        pass
+    _cache["steam"] = m
+    return m
+
+
+def build_kitchen(font_path=None):
+    """US kitchen seen from the front (camera at -Y looking +Y). Counter run along X at y 0.3..0.95, top KT_Z,
+    electric smooth-top range in the middle (burner under PC_LOC), backsplash wall at y=1.0, upper cabinets,
+    window over the sink on the left, fridge on the right. Floor z=0. Returns root."""
+    root = empty("kitchen")
+    wallp = _flatmat("k_wall", "#1E2B44", 0.75, bump=(30, 0.04))
+    tile = _flatmat("k_tile", "#56657C", 0.3, coat=0.3, bump=(6, 0.03))
+    stone = _flatmat("k_stone", "#262A31", 0.3, coat=0.5, bump=(18, 0.05))
+    cab = _flatmat("k_cab", "#0B2A5C", 0.45, coat=0.3)
+    wood = _flatmat("k_floor", "#6E5238", 0.55, bump=(12, 0.12))
+    glass = _flatmat("k_cooktop", "#07080A", 0.06, coat=1.0)
+    box("floor", (7, 6, 0.1), wood, parent=root, loc=(0, -1.0, -0.05))
+    box("backwall", (7, 0.1, 3.0), wallp, parent=root, loc=(0, 1.05, 1.5))
+    box("splash", (4.2, 0.02, 0.55), tile, parent=root, loc=(0, 0.99, KT_Z + 0.29))
+    for k in range(-10, 11):                                 # grout lines
+        box("grout", (0.003, 0.004, 0.55), _flatmat("k_grout", "#3A4556", 0.8), parent=root, loc=(k * 0.2, 0.978, KT_Z + 0.29))
+    for k in range(3):
+        box("grout_h", (4.2, 0.004, 0.003), _flatmat("k_grout", "#3A4556", 0.8), parent=root, loc=(0, 0.978, KT_Z + 0.1 + k * 0.18))
+    box("side_l", (0.1, 6, 3.0), wallp, parent=root, loc=(-3.0, -1.0, 1.5))
+    # base cabinets + countertop (gap for the range at x -0.38..0.38)
+    for x0, x1 in ((-2.1, -0.39), (0.39, 1.4)):
+        w = x1 - x0; cx = (x0 + x1) / 2
+        box("base", (w, 0.6, KT_Z - 0.1), cab, bevel=0.01, parent=root, loc=(cx, 0.68, (KT_Z - 0.1) / 2 + 0.08))
+        box("toe", (w, 0.55, 0.08), "dark", parent=root, loc=(cx, 0.7, 0.04))
+        box("top", (w + 0.02, 0.66, 0.04), stone, bevel=0.006, parent=root, loc=(cx, 0.65, KT_Z - 0.02))
+        n = max(1, round(w / 0.55))
+        for k in range(n):
+            dx = x0 + w * (k + 0.5) / n
+            box("door", (w / n - 0.02, 0.02, KT_Z - 0.2), cab, bevel=0.008, parent=root, loc=(dx, 0.37, (KT_Z - 0.2) / 2 + 0.12))
+            box("pull", (0.12, 0.02, 0.015), "steel", parent=root, loc=(dx, 0.355, KT_Z - 0.18))
+    # range: steel body, black glass top, oven door, knobs on the back guard
+    box("range", (0.76, 0.64, KT_Z - 0.02), "steel", bevel=0.01, parent=root, loc=(0, 0.67, (KT_Z - 0.02) / 2))
+    box("cooktop", (0.76, 0.64, 0.012), glass, bevel=0.004, parent=root, loc=(0, 0.66, KT_Z + 0.006 - 0.012))
+    box("oven_door", (0.68, 0.02, 0.5), glass, bevel=0.01, parent=root, loc=(0, 0.345, 0.45))
+    box("oven_bar", (0.6, 0.03, 0.025), "steel", parent=root, loc=(0, 0.32, 0.74))
+    box("guard", (0.76, 0.08, 0.12), "steel", bevel=0.01, parent=root, loc=(0, 0.95, KT_Z + 0.06))
+    for k in range(4):
+        cyl("knob", 0.02, 0.03, "dark", along="y", parent=root, loc=(-0.27 + k * 0.18, 0.905, KT_Z + 0.06))
+    burners = {}
+    for name, (bx, by) in {"fc": (PC_LOC[0], PC_LOC[1]), "bl": (-0.19, 0.82), "br": (0.19, 0.82)}.items():
+        burners[name] = torus("burner_" + name, 0.09 if name == "fc" else 0.07, 0.003, "dark", segs=48, rs=6,
+                              parent=root, loc=(bx, by, KT_Z + 0.001))
+    root["burner_fc"] = burners["fc"].name
+    # upper cabinets, range hood, window
+    for x0, x1 in ((-2.1, -1.3), (0.45, 1.4)):
+        w = x1 - x0
+        box("upper", (w, 0.34, 0.75), cab, bevel=0.01, parent=root, loc=((x0 + x1) / 2, 0.85, 1.95))
+    box("hood", (0.78, 0.5, 0.14), "steel", bevel=0.01, parent=root, loc=(0, 0.76, 1.72))
+    box("hood_flue", (0.3, 0.25, 0.6), "steel", parent=root, loc=(0, 0.88, 2.1))
+    box("hood_light", (0.5, 0.06, 0.006), "white_glow", parent=root, loc=(0, 0.62, 1.647))
+    box("window", (0.9, 0.02, 0.8), _flatmat("k_sky", "#9FC3E6", 0.2), parent=root, loc=(-0.85, 1.0, 1.75))
+    box("win_frame", (0.98, 0.03, 0.06), "white", parent=root, loc=(-0.85, 0.99, 1.33))
+    box("win_frame2", (0.98, 0.03, 0.06), "white", parent=root, loc=(-0.85, 0.99, 2.17))
+    box("win_mull", (0.04, 0.03, 0.8), "white", parent=root, loc=(-0.85, 0.99, 1.75))
+    box("sink", (0.6, 0.42, 0.02), "steel", parent=root, loc=(-0.85, 0.62, KT_Z + 0.002))
+    cyl("faucet", 0.015, 0.3, "steel", parent=root, loc=(-0.85, 0.88, KT_Z + 0.15))
+    cyl("spout", 0.012, 0.2, "steel", along="y", parent=root, loc=(-0.85, 0.79, KT_Z + 0.29))
+    # fridge
+    box("fridge", (0.9, 0.75, 1.8), "steel", bevel=0.02, parent=root, loc=(1.9, 0.62, 0.9))
+    box("fridge_gap", (0.004, 0.02, 1.7), "dark", parent=root, loc=(1.9, 0.245, 0.92))
+    for sx in (-1, 1):
+        box("fridge_h", (0.025, 0.04, 0.6), "dark", parent=root, loc=(1.9 + sx * 0.05, 0.22, 1.1))
+    # counter props: cutting board, jar, utensil crock
+    box("board", (0.38, 0.25, 0.02), _flatmat("k_board", "#9A7449", 0.6, bump=(30, 0.1)), bevel=0.01, parent=root, loc=(0.85, 0.6, KT_Z + 0.01))
+    cyl("crock", 0.06, 0.14, "white", parent=root, loc=(-0.6, 0.82, KT_Z + 0.07))
+    for k in range(3):
+        cyl("utensil", 0.008, 0.3, "dark", parent=root, loc=(-0.6 + 0.02 * (k - 1), 0.82, KT_Z + 0.2), rot=(R(6 * (k - 1)), R(5), 0))
+    return root
+
+
+def build_pressure_cooker(font_path=None, loc=PC_LOC):
+    """Stovetop pressure cooker (no brand). Pot r=PC_R, height PC_H, long pot handle toward -X, lid with bayonet
+    tabs under pot-rim lugs, lid handle, centre vent pipe + weighted regulator, pressure lock pin, backup relief
+    valve and black rubber overpressure plug. Front quadrant of the pot shell can be swapped for a cutaway with
+    water + steam inside. Returns parts dict; use set_pressure_cooker()."""
+    P = {}
+    P["root"] = root = empty("pcooker", loc=loc)
+    r, h = PC_R, PC_H
+    shell = [(r, 0.012), (r + 0.004, 0.0), (r + 0.006, 0.0), (r + 0.006, h - 0.012), (r + 0.016, h - 0.004),
+             (r + 0.016, h), (r, h), (r, 0.012)]
+    P["pot_full"] = lathe("pot", shell + [], "steel", parent=root)
+    P["pot_cut"] = lathe("pot_cut", shell, "steel", a0=-45, sweep=270, steps=90, parent=root)   # gap faces -Y (camera)
+    cyl("pot_floor", r + 0.006, 0.012, "dark", parent=root, loc=(0, 0, 0.006))
+    # long pot handle (screen-left) + helper handle (right)
+    box("pot_handle_bracket", (0.05, 0.03, 0.025), "dark", parent=root, loc=(-(r + 0.03), 0, h - 0.03))
+    box("pot_handle", (0.17, 0.034, 0.03), "rubber", bevel=0.01, parent=root, loc=(-(r + 0.13), 0, h - 0.028))
+    box("helper", (0.05, 0.05, 0.02), "rubber", bevel=0.008, parent=root, loc=(r + 0.04, 0, h - 0.03))
+    # rim lugs (4, inward, just under the rim top)
+    P["lugs"] = []
+    for k in range(4):
+        a = R(45 + 90 * k)
+        o = box("rim_lug", (0.03, 0.018, 0.008), "steel", parent=root,
+                loc=((r + 0.004) * math.cos(a), (r + 0.004) * math.sin(a), h - 0.008), rot=(0, 0, a + R(90)))
+        P["lugs"].append(o)
+    # water + steam inside (seen through the cutaway)
+    P["water"] = lathe("water", [(0.0, 0.012), (r - 0.002, 0.012), (r - 0.002, 0.07), (0.0, 0.07)], "air", parent=root)
+    P["food"] = []
+    for k, (x, y) in enumerate([(-0.04, -0.02), (0.03, 0.03), (0.0, -0.05), (0.05, -0.03)]):
+        P["food"].append(ball("food", 0.022, _flatmat("k_food", "#B5642E", 0.6), scale=(1.2, 1, 0.8), parent=root, loc=(x, y, 0.07)))
+    P["steam_in"] = [ball("steam_in", 0.018 + 0.006 * (k % 3), steam_mat(), parent=root,
+                          loc=(0.07 * math.cos(k * 2.1), 0.07 * math.sin(k * 2.1), 0.09 + 0.012 * (k % 4))) for k in range(9)]
+    P["up_arrows"] = [arrow("p_arrow", (x, y, 0.1), (x, y, h - 0.012), "cyan_glow", r=0.0035, head=0.016, parent=root)
+                      for x, y in ((-0.06, 0.0), (0.0, 0.0), (0.06, 0.0), (-0.03, -0.05), (0.03, -0.05))]
+    # lid (rotates about Z for the bayonet twist)
+    P["lid"] = lid = empty("lid", root, (0, 0, h))
+    P["lid_mesh"] = lathe("lid_dome", [(0.0, 0.035), (0.04, 0.034), (0.08, 0.026), (r - 0.002, 0.008), (r - 0.002, -0.006),
+                                       (r - 0.008, -0.006), (r - 0.012, 0.004), (0.0, 0.026)], "steel", parent=lid)
+    torus("gasket", r - 0.006, 0.004, "rubber", segs=64, rs=8, parent=lid, loc=(0, 0, -0.002))
+    P["tabs"] = []
+    for k in range(4):
+        a = R(45 + 90 * k)
+        P["tabs"].append(box("lid_tab", (0.032, 0.016, 0.006), "steel", parent=lid,
+                             loc=((r + 0.002) * math.cos(a), (r + 0.002) * math.sin(a), -0.014), rot=(0, 0, a + R(90))))
+    box("lid_handle_bracket", (0.05, 0.03, 0.02), "dark", parent=lid, loc=(-(r + 0.025), 0, 0.006))
+    P["lid_handle"] = box("lid_handle", (0.16, 0.03, 0.026), "rubber", bevel=0.01, parent=lid, loc=(-(r + 0.12), 0, 0.012))
+    # centre vent pipe + weighted regulator
+    cyl("vent_pipe", 0.006, 0.03, "steel", parent=lid, loc=(0, 0, 0.05))
+    P["reg"] = reg = empty("regulator", lid, (0, 0, 0.066))
+    cyl("reg_body", 0.018, 0.028, "dark", parent=reg, loc=(0, 0, 0.0))
+    cyl("reg_cap", 0.012, 0.014, "dark", parent=reg, loc=(0, 0, 0.02))
+    ball("reg_knob", 0.009, "amber_paint", parent=reg, loc=(0, 0, 0.032))
+    # pressure lock pin (near the handle), backup relief valve, rubber overpressure plug
+    cyl("lock_boss", 0.009, 0.012, "steel", parent=lid, loc=(-0.07, 0.0, 0.022))
+    P["lock"] = cyl("lock_pin", 0.0045, 0.02, "amber_paint", parent=lid, loc=(-0.07, 0.0, 0.022))
+    cyl("relief_boss", 0.01, 0.012, "steel", parent=lid, loc=(0.035, -0.05, 0.026))
+    P["relief"] = rv = empty("relief", lid, (0.035, -0.05, 0.034))
+    cyl("relief_cap", 0.009, 0.01, "steel", parent=rv)
+    P["plug"] = pl = empty("plug", lid, (0.03, 0.055, 0.03))
+    cyl("plug_body", 0.008, 0.016, "rubber", parent=pl)
+    cyl("plug_rim", 0.011, 0.004, "rubber", parent=pl, loc=(0, 0, 0.008))
+    # steam jets (regulator, relief, plug): small puffs scaled by set_pressure_cooker
+    P["jets"] = {}
+    for key, (x, y, z) in {"reg": (0, 0, 0.11), "relief": (0.035, -0.05, 0.05), "plug": (0.03, 0.055, 0.05)}.items():
+        P["jets"][key] = [ball("jet_" + key, 0.009, steam_mat(), parent=lid, loc=(x, y, z + 0.02 * k)) for k in range(6)]
+    P["xray_targets"] = [P["pot_full"], P["pot_cut"], P["lid_mesh"]]
+    return P
+
+
+def set_pressure_cooker(P, t=0.0, twist=0.0, lock=0.0, reg_lift=0.0, reg_steam=0.0, relief=0.0, relief_steam=0.0,
+                        plug=0.0, plug_steam=0.0, cutaway=False, inside=0.0, arrows=0.0, lid_up=0.0, xray=False, glow=()):
+    """twist: lid rotation (0 = locked under the lugs, 1 = turned 40 deg open); lid_up lifts the lid (m).
+    lock/reg_lift/relief: 0..1 travel; plug: 0..1 pops the plug up and away; *_steam 0..1 jet strength.
+    inside: steam bubbles in the pot; arrows: pressure arrow scale; glow: part names to light amber."""
+    P["lid"].rotation_euler = (0, 0, R(-40 * twist))
+    P["lid"].location = (0, 0, PC_H + lid_up)
+    P["lock"].location = (-0.07, 0.0, 0.022 + 0.012 * lock)
+    P["reg"].location = (0, 0, 0.066 + 0.008 * reg_lift + 0.0015 * reg_lift * math.sin(t * 40))
+    P["relief"].location = (0.035, -0.05, 0.034 + 0.008 * relief)
+    P["plug"].location = (0.03 + 0.05 * plug, 0.055 + 0.02 * plug, 0.03 + 0.16 * plug)
+    P["plug"].rotation_euler = (R(250 * plug), R(90 * plug), 0)
+    show(P["pot_full"], not cutaway); show(P["pot_cut"], cutaway)
+    for o in [P["water"]] + P["food"]:
+        o.hide_render = not cutaway
+    for k, o in enumerate(P["steam_in"]):
+        o.hide_render = not (cutaway and inside > 0.02)
+        s = max(inside, 1e-3) * (0.8 + 0.3 * math.sin(t * 3 + k))
+        o.scale = (s, s, s)
+        o.location.z = 0.085 + 0.06 * ((t * 0.35 + k * 0.13) % 1.0)
+    for a in P["up_arrows"]:
+        a.scale = (1, 1, max(arrows, 1e-3)); show(a, arrows > 0.02)
+    for key, amt in (("reg", reg_steam), ("relief", relief_steam), ("plug", plug_steam)):
+        for k, o in enumerate(P["jets"][key]):
+            ph = (t * 2.2 + k / 6.0) % 1.0
+            s = max(amt * (0.6 + 1.6 * ph), 1e-3)
+            o.scale = (s, s, s * 1.3)
+            base = {"reg": 0.1, "relief": 0.045, "plug": 0.045}[key]
+            o.location.z = base + 0.12 * ph * amt
+            o.hide_render = amt < 0.02
+    m = mat("xray") if xray else mat("steel")
+    for o in P["xray_targets"]:
+        o.material_slots[0].material = m
+    lit = {"lugs": P["lugs"] + P["tabs"], "lock": [P["lock"]], "reg": list(P["reg"].children),
+           "relief": list(P["relief"].children), "plug": list(P["plug"].children)}
+    base = {"lugs": "steel", "lock": "amber_paint", "reg": None, "relief": "steel", "plug": "rubber"}
+    for key, objs in lit.items():
+        for o in objs:
+            if key == "reg":
+                o.material_slots[0].material = mat("amber_glow") if key in glow else mat("amber_paint" if o.name.startswith("reg_knob") else "dark")
+            else:
+                o.material_slots[0].material = mat("amber_glow" if key in glow else base[key])
+
+
+def tag_plate(o, pad=0.35):
+    """Navy backing plate behind a text tag (child of the text, local -Z) so tags read on bright sets."""
+    bpy.context.view_layer.update()
+    sz = o.data.size
+    dx, dy = o.dimensions.x + pad * sz, o.dimensions.y + pad * sz
+    pl = box(o.name + "_plate", (dx, dy, 0.0005), _flatmat("tag_plate", "#061E46", 0.7), parent=o, loc=(0, 0, -0.0015))
+    ed = box(o.name + "_edge", (dx + 0.12 * sz, dy + 0.12 * sz, 0.0004), "amber_soft", parent=o, loc=(0, 0, -0.002))
+    return pl
