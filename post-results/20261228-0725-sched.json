@@ -1,0 +1,38 @@
+{
+ "job": "20261228-0725-sched.json",
+ "type": "posts",
+ "posts": [
+  {
+   "ref": "005-facebook",
+   "service": "facebook",
+   "http": 200,
+   "ok": true,
+   "status": "scheduled",
+   "dueAt": "2026-12-29T01:30:00.000Z"
+  },
+  {
+   "ref": "005-tiktok",
+   "service": "tiktok",
+   "http": 200,
+   "ok": true,
+   "status": "scheduled",
+   "dueAt": "2026-12-29T02:30:00.000Z"
+  },
+  {
+   "ref": "006-facebook",
+   "service": "facebook",
+   "http": 200,
+   "ok": true,
+   "status": "scheduled",
+   "dueAt": "2026-12-29T03:30:00.000Z"
+  },
+  {
+   "ref": "006-tiktok",
+   "service": "tiktok",
+   "http": 200,
+   "ok": true,
+   "status": "scheduled",
+   "dueAt": "2026-12-29T04:30:00.000Z"
+  }
+ ]
+}
