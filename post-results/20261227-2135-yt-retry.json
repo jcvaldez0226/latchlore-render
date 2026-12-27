@@ -1,0 +1,14 @@
+{
+ "job": "20261227-2135-yt-retry.json",
+ "type": "posts",
+ "posts": [
+  {
+   "ref": "003-youtube",
+   "service": "youtube",
+   "http": 200,
+   "ok": true,
+   "status": "scheduled",
+   "dueAt": "2026-12-30T01:00:00.000Z"
+  }
+ ]
+}
