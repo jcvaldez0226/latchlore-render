@@ -1,0 +1,13 @@
+{
+ "job": "20261229-0730-yt-retry.json",
+ "type": "posts",
+ "posts": [
+  {
+   "ref": "005-youtube",
+   "service": "youtube",
+   "http": 200,
+   "ok": false,
+   "error": "You have already scheduled the maximum number of posts YouTube allows in a day (0). Please consider scheduling this post for another day."
+  }
+ ]
+}
