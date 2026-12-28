@@ -3204,3 +3204,330 @@ def set_giant_retractor(G, spin=0.0, lever=0.0, pend=0.0, glow=(), marks=True):
         z = ((i * 0.22 + out) % 0.88) - 0.02
         m.location = (0.0, -GR_RW - 0.008, z)
         m.hide_render = not marks or z < 0.03 or z > 0.8
+
+# ---------------------------------------------------------------- home hallway + smoke alarms (014)
+
+HW_LOC = (-120.0, 0.0, 0.0)        # home hallway set origin (far from the other sets); hallway runs along +Y
+HW_W, HW_H = 1.3, 2.44             # hallway width (x -0.65..0.65), ceiling height (8 ft)
+HW_ALARMS = ((0.0, 1.6), (0.0, 3.4))   # ceiling smoke alarms (x, y), local
+RIVET_POSES.update({
+    "ears": {"shoulder_R": (-15, -78, 0), "elbow_R": (0, -118, 0), "shoulder_L": (-15, 78, 0), "elbow_L": (0, 118, 0), "head": (14, 0, 0)},
+    "reach": {"shoulder_R": (-172, -6, 0), "elbow_R": (-8, 0, 0), "shoulder_L": (-10, 14, 0), "elbow_L": (-30, 0, 0), "head": (32, 0, 0)},
+    "lookup": {"shoulder_R": (-8, -10, 0), "shoulder_L": (-8, 10, 0), "elbow_R": (-15, 0, 0), "elbow_L": (-15, 0, 0), "head": (28, 0, 0)},
+    "point_up": {"shoulder_R": (-150, -20, 0), "elbow_R": (-10, 0, 0), "shoulder_L": (-8, 12, 0), "head": (24, 0, 8)},
+})
+
+
+def smoke_mat():
+    if "smoke" in _cache and _cache["smoke"].name in bpy.data.materials:
+        return _cache["smoke"]
+    m, nt, b = _mat("LL_smoke")
+    b.inputs["Base Color"].default_value = lin("#8A8F96"); b.inputs["Roughness"].default_value = 0.95
+    b.inputs["Alpha"].default_value = 0.22
+    try:
+        m.blend_method = "BLEND"
+    except Exception:
+        pass
+    _cache["smoke"] = m
+    return m
+
+
+def build_smoke_alarm(name="alarm", loc=(0, 0, 0), parent=None, font_path=None, ceiling=True):
+    """Generic round home smoke alarm (no brand), ~140 mm across. ceiling=True: face points down (-Z), base on the
+    ceiling at loc. ceiling=False: face points -Y (for close-ups / hand-held). Vent slots, centre test button, LED.
+    Returns dict; use set_smoke_alarm()."""
+    A = {}
+    root = A["root"] = empty(name, parent=parent, loc=loc, rot=(0, 0, 0) if ceiling else (-90, 0, 0))
+    shell = _flatmat("sa_shell", "#EEF0F2", 0.35, coat=0.3)
+    A["base"] = cyl(name + "_base", 0.07, 0.012, shell, segs=48, parent=root, loc=(0, 0, -0.006), bevel=0.003)
+    A["body"] = cyl(name + "_body", 0.064, 0.026, shell, r2=0.058, segs=48, parent=root, loc=(0, 0, -0.025), bevel=0.004)
+    slot = _flatmat("deep_black", "#020203", 0.9)
+    for k in range(24):
+        a = 2 * math.pi * k / 24
+        box(name + "_vent", (0.004, 0.012, 0.014), slot, parent=root,
+            loc=(0.0605 * math.cos(a), 0.0605 * math.sin(a), -0.025), rot=(0, 0, a))
+    A["face"] = cyl(name + "_face", 0.05, 0.006, shell, segs=48, parent=root, loc=(0, 0, -0.04), bevel=0.002)
+    for r in (0.036, 0.044):
+        torus(name + "_groove", r, 0.0012, slot, segs=48, rs=6, parent=root, loc=(0, 0, -0.043))
+    A["button"] = cyl(name + "_btn", 0.016, 0.006, _flatmat("sa_btn", "#D5D9DE", 0.4), segs=32, parent=root, loc=(0, 0, -0.045), bevel=0.002)
+    A["led"] = cyl(name + "_led", 0.0028, 0.003, _flatmat("sa_led_off", "#3A1010", 0.3), segs=12, parent=root, loc=(0.026, 0, -0.044))
+    A["door"] = box(name + "_door", (0.035, 0.022, 0.003), shell, parent=root, loc=(-0.03, 0, -0.0425))
+    A["battery"] = box(name + "_batt", (0.026, 0.017, 0.045), _flatmat("sa_batt", "#2A2E35", 0.4), bevel=0.002, parent=root,
+                       loc=(-0.03, 0.05, -0.08), rot=(R(20), 0, 0))
+    A["battery"].hide_render = True
+    A["rings"] = [torus(name + "_ring", 0.07, 0.003, "amber_soft", segs=48, rs=6, parent=root, loc=(0, 0, -0.05)) for _ in range(3)]
+    return A
+
+
+def set_smoke_alarm(A, t=0.0, led=0.0, sound=0.0, press=0.0, door_open=False, glow=False):
+    """led 0..1 (1 = red, blinking handled by caller); sound 0..1 expanding amber sound rings; press 0..1 test
+    button pushed; door_open shows the battery door swung open with the battery hanging out; glow lights the face."""
+    A["led"].material_slots[0].material = _flatmat("sa_led_on", "#FF2A1A", 0.3) if led > 0.5 else _cache["sa_led_off"]
+    if led > 0.5:
+        m = _cache["sa_led_on"]; b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        b.inputs["Emission Color"].default_value = lin("#FF2A1A"); b.inputs["Emission Strength"].default_value = 25
+    A["button"].location = (0, 0, -0.045 + 0.003 * press)
+    A["button"].material_slots[0].material = mat("amber_glow") if press > 0.5 else _cache["sa_btn"]
+    A["door"].rotation_euler = (R(70) if door_open else 0, 0, 0)
+    A["door"].location = (-0.03, 0.011 if door_open else 0, -0.0425 - (0.012 if door_open else 0))
+    A["battery"].hide_render = not door_open
+    A["face"].material_slots[0].material = mat("amber_soft") if glow else _cache["sa_shell"]
+    for k, r in enumerate(A["rings"]):
+        u = (t * 1.6 + k / 3.0) % 1.0
+        r.hide_render = sound < 0.05
+        s = 1.0 + 3.5 * u
+        r.scale = (s, s, 1)
+        r.location = (0, 0, -0.05 - 0.04 * u)
+
+
+def build_hallway(font_path=None, loc=HW_LOC):
+    """US home upstairs hallway in the evening: wood floor + runner rug, warm gray walls, white trim, bedroom doors,
+    wall sconces, framed abstract print, two ceiling smoke alarms, doorway at the far end (y=5) with warm light,
+    a step stool. Camera at -Y looking +Y. Returns dict with root, alarms, smoke puffs."""
+    H = {}
+    root = H["root"] = empty("hallway", loc=loc)
+    w2 = HW_W / 2
+    wallp = _flatmat("h_wall", "#B9B2A8", 0.75, bump=(30, 0.02))
+    ceil = _flatmat("h_ceil", "#EDEBE6", 0.85)
+    trim = _flatmat("h_trim", "#F2F1EE", 0.35, coat=0.3)
+    wood = _flatmat("h_wood", "#7A5533", 0.4, coat=0.5, bump=(6, 0.03))
+    seam = _flatmat("h_seam", "#3E2A18", 0.8)
+    rug = _flatmat("h_rug", "#0B2A5C", 0.95, bump=(120, 0.25))
+    rugb = _flatmat("h_rugb", "#F59E0B", 0.9, bump=(120, 0.25))
+    doorm = _flatmat("h_door", "#E9E7E2", 0.4, coat=0.2)
+    box("floor", (HW_W + 2, 9, 0.1), wood, parent=root, loc=(0, 1.5, -0.05))
+    for k in range(-6, 7):
+        box("seam", (0.003, 9, 0.002), seam, parent=root, loc=(k * 0.13, 1.5, 0.001))
+    box("ceiling", (HW_W + 2, 9, 0.1), ceil, parent=root, loc=(0, 1.5, HW_H + 0.05))
+    for sx in (-1, 1):
+        box("wall", (0.1, 9, HW_H), wallp, parent=root, loc=(sx * (w2 + 0.05), 1.5, HW_H / 2))
+        box("base", (0.02, 9, 0.11), trim, parent=root, loc=(sx * (w2 - 0.01), 1.5, 0.055))
+        box("crown", (0.03, 9, 0.06), trim, parent=root, loc=(sx * (w2 - 0.015), 1.5, HW_H - 0.03))
+    # far end wall with an open doorway (warm room light beyond)
+    box("end_l", (0.35, 0.1, HW_H), wallp, parent=root, loc=(-w2 + 0.175, 5.05, HW_H / 2))
+    box("end_r", (0.35, 0.1, HW_H), wallp, parent=root, loc=(w2 - 0.175, 5.05, HW_H / 2))
+    box("end_t", (HW_W, 0.1, HW_H - 2.05), wallp, parent=root, loc=(0, 5.05, 2.05 + (HW_H - 2.05) / 2))
+    for sx in (-1, 1):
+        box("jamb", (0.04, 0.14, 2.05), trim, parent=root, loc=(sx * 0.3, 5.0, 1.025))
+    box("head", (0.64, 0.14, 0.05), trim, parent=root, loc=(0, 5.0, 2.07))
+    box("beyond_floor", (3, 3, 0.1), wood, parent=root, loc=(0, 6.6, -0.05))
+    box("beyond_wall", (3, 0.1, HW_H), _flatmat("h_beyond", "#C9A27A", 0.7), parent=root, loc=(0, 7.0, HW_H / 2))
+    box("beyond_ceil", (3, 3, 0.1), ceil, parent=root, loc=(0, 6.6, HW_H + 0.05))
+    H["glow"] = area("hw_beyond", tuple(Vector(loc) + Vector((0, 6.2, 2.2))), tuple(Vector(loc) + Vector((0, 4.0, 1.0))), 1.2, 160, (1.0, 0.62, 0.32))
+    # bedroom doors on the side walls
+    for sx, y in ((-1, 1.0), (1, 2.6), (-1, 3.9)):
+        x = sx * (w2 - 0.025)
+        box("door", (0.04, 0.8, 2.03), doorm, bevel=0.005, parent=root, loc=(x, y, 1.015))
+        for dz in (0.5, 1.5):
+            box("panel", (0.012, 0.6, 0.7), trim, bevel=0.01, parent=root, loc=(x - sx * 0.022, y, dz + 0.05 if dz > 1 else dz))
+        for dy in (-0.43, 0.43):
+            box("casing", (0.03, 0.07, 2.1), trim, parent=root, loc=(x - sx * 0.01, y + dy, 1.05))
+        box("casing_t", (0.03, 0.93, 0.07), trim, parent=root, loc=(x - sx * 0.01, y, 2.1))
+        ball("knob", 0.028, "steel", parent=root, loc=(x - sx * 0.06, y - 0.3, 0.95))
+    # runner rug
+    box("rug", (0.8, 3.6, 0.01), rug, bevel=0.004, parent=root, loc=(0, 2.0, 0.005))
+    for sx in (-1, 1):
+        box("rug_band", (0.04, 3.4, 0.012), rugb, parent=root, loc=(sx * 0.33, 2.0, 0.006))
+    # sconces (warm) on the walls, framed abstract print
+    for sx, y in ((1, 1.2), (-1, 2.9)):
+        x = sx * (w2 - 0.04)
+        box("sconce_plate", (0.02, 0.1, 0.16), "steel", parent=root, loc=(x, y, 1.75))
+        cyl("sconce_shade", 0.07, 0.14, _flatmat("h_shade", "#FFF3DE", 0.6), r2=0.05, parent=root, loc=(x - sx * 0.09, y, 1.8))
+        cyl("sconce_bulb", 0.035, 0.08, "white_glow", parent=root, loc=(x - sx * 0.09, y, 1.8))
+        l = bpy.data.lights.new("sconce", "POINT"); l.energy = 55; l.color = (1.0, 0.82, 0.6); l.shadow_soft_size = 0.12
+        o = link(bpy.data.objects.new("sconce", l)); o.parent = root; o.location = (x - sx * 0.09, y, 1.8)
+    pic = empty("print", root, (w2 - 0.012, 1.95, 1.45))
+    box("frame", (0.02, 0.62, 0.46), "dark", parent=pic)
+    box("mat", (0.022, 0.54, 0.38), trim, parent=pic)
+    for dy, dz, w, h, c in ((-0.12, 0.05, 0.2, 0.22, NAVY), (0.08, -0.04, 0.24, 0.16, AMBER), (0.1, 0.1, 0.12, 0.1, CYAN)):
+        box("blk", (0.024, w, h), _flatmat("h_blk" + c, c, 0.6), parent=pic, loc=(-0.001, dy, dz))
+    # step stool (for pressing the test button)
+    H["stool"] = stool = empty("stool", root, (0.0, 1.6 - 0.12, 0))
+    box("stool_top", (0.42, 0.3, 0.035), _flatmat("h_stool", "#0B2A5C", 0.45, coat=0.4), bevel=0.008, parent=stool, loc=(0, 0, 0.32))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box("stool_leg", (0.03, 0.03, 0.32), "steel", parent=stool, loc=(sx * 0.17, sy * 0.11, 0.16), rot=(sy * R(-6), sx * R(6), 0))
+    # ceiling smoke alarms
+    H["alarms"] = [build_smoke_alarm("hw_alarm%d" % k, loc=tuple(Vector(loc) + Vector((x, y, HW_H))), font_path=font_path)
+                   for k, (x, y) in enumerate(HW_ALARMS)]
+    # smoke puffs: they roll from the doorway along the ceiling toward the first alarm
+    H["puffs"] = []
+    for k in range(26):
+        H["puffs"].append(ball("puff", 0.16, smoke_mat(), parent=root))
+    return H
+
+
+def set_hallway_smoke(H, t=0.0, amount=0.0, t0=0.0):
+    """amount 0..1; puffs leave the doorway at t0 and drift along the ceiling toward y=1.2, spreading and fading."""
+    import random
+    for k, p in enumerate(H["puffs"]):
+        rnd = random.Random(k * 7 + 3)
+        start = t0 + k * 0.22 - 2.0
+        u = (t - start) / 5.5
+        if amount < 0.02 or u < 0 or u > 1:
+            p.hide_render = True; continue
+        p.hide_render = False
+        y = 5.1 - 3.2 * (1 - (1 - u) ** 1.6)
+        x = (rnd.random() - 0.5) * 0.8 * min(1, u * 2)
+        z = HW_H - 0.12 - 0.25 * rnd.random() * u - 0.4 * max(0.0, 0.25 - u)
+        s = (0.4 + 0.9 * u) * amount * (0.7 + 0.5 * rnd.random())
+        p.location = (x, y, z)
+        p.scale = (s * 1.3, s * 1.3, s * 0.6)
+
+
+GS_ION = Vector((-0.25, 0.0, 0.02))     # giant smoke alarm: ionization chamber centre (local)
+GS_PHO = Vector((0.25, 0.0, 0.02))      # photoelectric chamber centre (local)
+GS_LED = Vector((0.13, -0.02, -0.04))   # LED (local); beam crosses the chamber, missing the sensor
+GS_BEAM_END = Vector((0.37, -0.02, 0.10))
+GS_SENSOR = Vector((0.27, -0.02, -0.105))
+GS_HORN = Vector((0.0, 0.0, 0.37))
+
+
+def beam(name, start, end, r, material, parent=None):
+    """Thin glowing rod from start to end (light beams, scatter rays)."""
+    s, e = Vector(start), Vector(end)
+    root = empty(name, parent=parent, loc=tuple(s))
+    root.rotation_euler = (e - s).to_track_quat("Z", "Y").to_euler()
+    cyl(name + "_rod", r, (e - s).length, material, segs=12, parent=root, loc=(0, 0, (e - s).length / 2))
+    return root
+
+
+def build_giant_smoke_alarm(name="gsa", loc=(0, 0, 0), font_path=None):
+    """Giant (~9x) see-through home smoke alarm facing -Y (diameter 1.2 m) for the Latch Lab. Inside: ionization
+    chamber (cage, two plates, tiny source, moving ions, current meter) on the left, photoelectric chamber (black
+    labyrinth fins, LED, light beam, sensor, scatter rays) on the right, piezo horn on top, battery at the bottom,
+    circuit board behind. Use set_giant_smoke_alarm()."""
+    G = {"glow": {}}
+    root = G["root"] = empty(name, loc=loc)
+    shell = _flatmat("sa_shell", "#EEF0F2", 0.35, coat=0.3)
+    G["shell_mat"] = shell
+    board = _flatmat("gf_board", "#0F3A2C", 0.5)
+    black = _flatmat("gs_black", "#0A0B0D", 0.85)
+    G["back"] = cyl(name + "_back", 0.6, 0.04, shell, segs=96, along="y", parent=root, loc=(0, 0.14, 0), bevel=0.01)
+    G["side"] = cyl(name + "_side", 0.6, 0.24, shell, r2=0.58, segs=96, along="y", parent=root, loc=(0, 0.0, 0))
+    G["cover"] = cyl(name + "_cover", 0.56, 0.03, shell, segs=96, along="y", parent=root, loc=(0, -0.135, 0), bevel=0.01)
+    G["xray_targets"] = [G["side"], G["cover"]]
+    G["button"] = cyl(name + "_btn", 0.1, 0.03, _flatmat("sa_btn", "#D5D9DE", 0.4), segs=64, along="y", parent=root, loc=(0, -0.155, -0.36), bevel=0.008)
+    G["led"] = cyl(name + "_led", 0.02, 0.02, _flatmat("sa_led_off", "#3A1010", 0.3), segs=24, along="y", parent=root, loc=(0.2, -0.155, -0.36))
+    G["vents"] = []
+    for k in range(36):
+        a = 2 * math.pi * k / 36
+        G["vents"].append(box(name + "_vent", (0.03, 0.12, 0.05), _flatmat("deep_black", "#020203", 0.9), parent=root,
+                              loc=(0.592 * math.cos(a), -0.01, 0.592 * math.sin(a)), rot=(0, -a, 0)))
+    G["inner"] = []
+    I = G["inner"]
+    I.append(box(name + "_board", (0.95, 0.02, 0.7), board, bevel=0.01, parent=root, loc=(0, 0.11, -0.02)))
+    for k, (x, z) in enumerate(((-0.05, -0.2), (0.06, -0.24), (0.0, 0.2), (0.42, -0.2), (-0.42, -0.22))):
+        I.append(box(name + "_chip", (0.06, 0.02, 0.05), "dark", parent=root, loc=(x, 0.095, z)))
+    # --- ionization chamber
+    c = GS_ION
+    G["cage"] = cyl(name + "_cage", 0.15, 0.16, mat("xray_dim"), segs=48, along="y", parent=root, loc=tuple(c))
+    I.append(G["cage"])
+    G["crings"] = [torus(name + "_cring", 0.15, 0.008, "steel", segs=48, rs=8, along="y", parent=root, loc=tuple(c + Vector((0, dy, 0))))
+                   for dy in (-0.08, 0.08)]
+    I += G["crings"]
+    G["plates"] = [box(name + "_plate", (0.014, 0.13, 0.2), _flatmat("gs_plate", "#B8BEC7", 0.25, metal=1.0), bevel=0.003,
+                       parent=root, loc=tuple(c + Vector((sx * 0.095, 0, 0)))) for sx in (-1, 1)]
+    I += G["plates"]
+    G["source"] = cyl(name + "_src", 0.022, 0.012, _flatmat("gs_src", "#C9A24A", 0.3, metal=1.0), segs=24, parent=root, loc=tuple(c + Vector((0, 0, -0.115))))
+    G["src_holder"] = cyl(name + "_srch", 0.032, 0.016, "dark", segs=24, parent=root, loc=tuple(c + Vector((0, 0, -0.127))))
+    I += [G["source"], G["src_holder"]]
+    G["ions"] = [ball(name + "_ion", 0.011, "amber_glow" if k % 2 else "cyan_glow", parent=root) for k in range(18)]
+    G["alpha"] = [ball(name + "_alpha", 0.007, "white_glow", parent=root) for k in range(6)]
+    G["meter"] = [box(name + "_seg", (0.03, 0.02, 0.022), mat("cyan_glow"), parent=root,
+                      loc=tuple(c + Vector((-0.1 + k * 0.04, -0.03, -0.2)))) for k in range(6)]
+    I += G["meter"]
+    # --- photoelectric chamber: black labyrinth fins around a dark disc
+    c = GS_PHO
+    I.append(cyl(name + "_pback", 0.155, 0.02, black, segs=48, along="y", parent=root, loc=tuple(c + Vector((0, 0.07, 0)))))
+    for k in range(14):
+        a = 2 * math.pi * (k + 0.5) / 14
+        I.append(box(name + "_fin", (0.012, 0.14, 0.06), black, parent=root,
+                     loc=tuple(c + Vector((0.15 * math.cos(a), 0.0, 0.15 * math.sin(a)))), rot=(0, -a + R(55), 0)))
+    G["led_in"] = cyl(name + "_ledin", 0.018, 0.04, "dark", segs=20, parent=root, loc=tuple(GS_LED), rot=(0, R(-90 + 30), 0))
+    G["sensor"] = box(name + "_sensor", (0.05, 0.05, 0.03), "dark", bevel=0.004, parent=root, loc=tuple(GS_SENSOR))
+    G["lens"] = cyl(name + "_lens", 0.016, 0.008, _flatmat("gs_lens", "#1E6E8C", 0.1, coat=1.0), segs=20, parent=root, loc=tuple(GS_SENSOR + Vector((0, 0, 0.018))))
+    I += [G["led_in"], G["sensor"], G["lens"]]
+    G["beam"] = beam(name + "_beam", GS_LED, GS_BEAM_END, 0.012, "white_glow", parent=root)
+    G["scatter_pts"] = [GS_LED.lerp(GS_BEAM_END, f) for f in (0.35, 0.5, 0.65, 0.8)]
+    G["scatter"] = [beam(name + "_sc%d" % k, p, GS_SENSOR + Vector((0, 0, 0.02)), 0.005, "white_glow", parent=root) for k, p in enumerate(G["scatter_pts"])]
+    soot = _flatmat("gs_soot", "#5A5F66", 0.9)
+    G["smoke_ion"] = [ball(name + "_si", 0.017, soot, parent=root) for _ in range(14)]
+    G["smoke_pho"] = [ball(name + "_sp", 0.017, soot, parent=root) for _ in range(14)]
+    # --- piezo horn + battery
+    G["horn"] = cyl(name + "_horn", 0.09, 0.02, _flatmat("gs_brass", "#C8A24E", 0.3, metal=1.0), segs=48, along="y", parent=root, loc=tuple(GS_HORN))
+    I.append(G["horn"])
+    I.append(cyl(name + "_piezo", 0.055, 0.025, "steel", segs=48, along="y", parent=root, loc=tuple(GS_HORN + Vector((0, -0.005, 0)))))
+    G["rings"] = [torus(name + "_snd", 0.1, 0.006, "amber_soft", segs=48, rs=6, along="y", parent=root, loc=tuple(GS_HORN + Vector((0, -0.05, 0)))) for _ in range(3)]
+    I.append(box(name + "_batt", (0.24, 0.07, 0.12), _flatmat("sa_batt", "#2A2E35", 0.4), bevel=0.01, parent=root, loc=(0, 0.04, -0.33)))
+    I.append(box(name + "_battband", (0.06, 0.072, 0.122), "amber_paint", parent=root, loc=(0.07, 0.04, -0.33)))
+    G["glow"] = {"source": [G["source"]], "plates": G["plates"], "sensor": [G["lens"]], "horn": [G["horn"]], "led": [G["led_in"]],
+                 "cage": G["crings"]}
+    G["base_mats"] = {o.name: o.material_slots[0].material for k in G["glow"] for o in G["glow"][k]}
+    return G
+
+
+def set_giant_smoke_alarm(G, t=0.0, xray=True, ions=0.0, ion_smoke=0.0, current=1.0, beam_on=False, pho_smoke=0.0,
+                          scatter=0.0, sound=0.0, alpha=0.0, glow=(), press=0.0, led=False):
+    """ions 0..1 visible ion flow; ion_smoke / pho_smoke 0..1 soot particles in each chamber; current 0..1 meter;
+    beam_on LED + beam; scatter 0..1 scatter rays to the sensor; sound 0..1 horn rings; alpha 0..1 alpha sparks
+    from the source; glow: subset of source, plates, sensor, horn, led, cage."""
+    import random
+    for o in G["xray_targets"]:
+        o.material_slots[0].material = mat("xray") if xray else G["shell_mat"]
+    for o in G["vents"]:
+        o.hide_render = xray
+    for o in G["inner"]:
+        o.hide_render = not xray
+    for k, objs in G["glow"].items():
+        for o in objs:
+            o.material_slots[0].material = mat("amber_glow") if k in glow else G["base_mats"][o.name]
+    if xray and beam_on:
+        G["led_in"].material_slots[0].material = mat("white_glow")
+    G["button"].location = (0, -0.155 + 0.015 * press, -0.36)
+    G["button"].material_slots[0].material = mat("amber_glow") if press > 0.5 else _cache["sa_btn"]
+    G["led"].material_slots[0].material = _flatmat("sa_led_on", "#FF2A1A", 0.3) if led else _cache["sa_led_off"]
+    if led:
+        b = next(n for n in _cache["sa_led_on"].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        b.inputs["Emission Color"].default_value = lin("#FF2A1A"); b.inputs["Emission Strength"].default_value = 25
+    c = GS_ION
+    nvis = round(len(G["ions"]) * max(0.0, min(1.0, ions)) * (1.0 - 0.85 * min(1.0, ion_smoke)))
+    for k, o in enumerate(G["ions"]):
+        rnd = random.Random(k * 13 + 1)
+        sp = 0.6 + 0.6 * rnd.random()
+        u = (t * sp * (1.0 - 0.8 * min(1.0, ion_smoke)) + rnd.random()) % 1.0
+        dirn = 1 if k % 2 else -1
+        x = (-0.075 + 0.15 * u) * dirn
+        o.location = tuple(c + Vector((x, (rnd.random() - 0.5) * 0.08, (rnd.random() - 0.5) * 0.17)))
+        o.hide_render = not (xray and k < nvis)
+    for k, o in enumerate(G["alpha"]):
+        rnd = random.Random(k * 5 + 2)
+        u = (t * 1.3 + k / 6.0) % 1.0
+        a = R(40 + 100 * rnd.random())
+        o.location = tuple(c + Vector((0.12 * u * math.cos(a), (rnd.random() - 0.5) * 0.05, -0.105 + 0.16 * u * math.sin(a))))
+        o.hide_render = not (xray and alpha > 0.05)
+    lvl = round(6 * max(0.0, min(1.0, current)))
+    for k, o in enumerate(G["meter"]):
+        o.material_slots[0].material = mat("cyan_glow") if k < lvl else mat("dark")
+    for key, cc, n in (("smoke_ion", GS_ION, ion_smoke), ("smoke_pho", GS_PHO, pho_smoke)):
+        for k, o in enumerate(G[key]):
+            rnd = random.Random(k * 31 + (0 if key == "smoke_ion" else 99))
+            vis_ = xray and k < round(len(G[key]) * min(1.0, n))
+            o.hide_render = not vis_
+            if vis_:
+                ph = rnd.random() * 6.28
+                o.location = tuple(cc + Vector((0.11 * math.sin(t * 0.7 + ph) * rnd.random(), (rnd.random() - 0.5) * 0.08,
+                                                0.11 - 0.2 * ((t * 0.12 + rnd.random()) % 1.0))))
+    # put a few photo-chamber soot particles on the beam where the scatter rays start
+    if scatter > 0.02:
+        for o, p in zip(G["smoke_pho"], G["scatter_pts"]):
+            o.location = tuple(p); o.hide_render = not xray
+    show(G["beam"], xray and beam_on)
+    for k, s in enumerate(G["scatter"]):
+        show(s, xray and beam_on and scatter > (k + 0.5) / len(G["scatter"]))
+    for k, r in enumerate(G["rings"]):
+        u = (t * 1.6 + k / 3.0) % 1.0
+        r.hide_render = sound < 0.05
+        s = 1.0 + 1.4 * u
+        r.scale = (s, 1, s)
+        r.location = tuple(GS_HORN + Vector((0, -0.06 - 0.12 * u, 0)))
