@@ -1,0 +1,30 @@
+{
+  "job": {
+    "out_name": "013-seatbelt-lock",
+    "scene": "render-jobs/scenes/013-seatbelt-lock.py",
+    "fps": 24,
+    "duration": 48.9,
+    "res": [
+      1080,
+      1920
+    ],
+    "samples": 24,
+    "assets": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr",
+        "name": "sky.hdr"
+      }
+    ]
+  },
+  "gpu": "Tesla T4, 15360 MiB\nTesla T4, 15360 MiB",
+  "assets_ok": [
+    "sky.hdr"
+  ],
+  "blender": "5.3.1",
+  "mp4": "013-seatbelt-lock.mp4",
+  "mp4_bytes": 53631019,
+  "frames": 1174,
+  "sec_per_frame_first": 8.66,
+  "sec_per_frame_avg": 4.13,
+  "total_s": 5321.6
+}
