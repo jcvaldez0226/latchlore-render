@@ -2589,3 +2589,324 @@ def build_airbag_module(name="abm", loc=(0, 0, 0), scale=1.0, font_path=None):
     M["wire"] = cyl(name + "_wire", 0.0022, 0.12, "dark", parent=root, loc=(0, 0, -0.054))
     M["bag"] = build_bag(name + "_bag", parent=root, material=bag_xray_mat())
     return M
+
+# ---------------------------------------------------------------- basement + breaker panel, giant breaker (012)
+
+BS_LOC = (-80.0, 0.0, 0.0)         # basement set origin (far from the other sets)
+BS_WALL_Y = 1.5                    # concrete block wall face (basement local)
+BS_PANEL = (-0.30, BS_WALL_Y, 1.45)   # panel back centre (local); front face at y = BS_WALL_Y - 0.10
+BS_CABLE_Z = 1.20                  # branch cable height through the stud wall
+BS_HERO = (0, 2)                   # hero breaker: column 0 (left), row 2
+
+
+def _curve(name, pts, radius, material, parent=None, kind="POLY"):
+    cu = bpy.data.curves.new(name, "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = radius; cu.bevel_resolution = 3
+    sp = cu.splines.new(kind)
+    if kind == "POLY":
+        sp.points.add(len(pts) - 1)
+        for p_, c in zip(sp.points, pts):
+            p_.co = (c[0], c[1], c[2], 1)
+    else:
+        sp.bezier_points.add(len(pts) - 1)
+        for bp, c in zip(sp.bezier_points, pts):
+            bp.co = c; bp.handle_left_type = bp.handle_right_type = "AUTO"
+    o = link(bpy.data.objects.new(name, cu)); o.parent = parent
+    cu.materials.append(mat(material) if isinstance(material, str) else material)
+    return o
+
+
+def build_breaker_panel(font_path=None, parent=None, loc=(0, 0, 0)):
+    """Residential load center, ~0.36 x 0.76 m, door hinged on the left and swung open. Two columns of 8 breakers;
+    each handle pivots about Z (ON = toward the centre, OFF = outward, tripped = middle). Faces -Y.
+    Returns dict: root, handles[(col,row)] (pivot empties), faces, labels; use set_panel_breaker()."""
+    P = {"handles": {}, "faces": {}}
+    root = P["root"] = empty("panel", parent=parent, loc=loc)
+    gray = _flatmat("pn_gray", "#9AA1AA", 0.35, metal=0.6, bump=(120, 0.02))
+    dead = _flatmat("pn_dead", "#B4BAC2", 0.4, metal=0.5)
+    blk = _flatmat("pn_brk", "#16181C", 0.45, coat=0.3)
+    W_, H_, D_ = 0.36, 0.76, 0.10
+    box("pn_back", (W_, 0.01, H_), gray, parent=root, loc=(0, -0.005, 0))
+    for sx in (-1, 1):
+        box("pn_side", (0.01, D_, H_), gray, parent=root, loc=(sx * (W_ / 2 - 0.005), -D_ / 2, 0))
+    for sz in (-1, 1):
+        box("pn_tb", (W_, D_, 0.01), gray, parent=root, loc=(0, -D_ / 2, sz * (H_ / 2 - 0.005)))
+    box("pn_dead", (W_ - 0.03, 0.006, H_ - 0.04), dead, bevel=0.003, parent=root, loc=(0, -D_ + 0.012, 0))
+    # door: hinge at left front edge, swung open ~115 deg
+    hinge = P["hinge"] = empty("pn_hinge", parent=root, loc=(-W_ / 2, -D_, 0), rot=(0, 0, -115))
+    box("pn_door", (W_ + 0.01, 0.012, H_ + 0.01), gray, bevel=0.004, parent=hinge, loc=(W_ / 2, -0.006, 0))
+    box("pn_latch", (0.02, 0.01, 0.05), "dark", parent=hinge, loc=(W_ - 0.03, -0.014, 0))
+    box("pn_sticker", (0.22, 0.002, 0.3), "white", parent=hinge, loc=(W_ / 2, 0.001, 0.05))
+    # main breaker at the top, two columns below
+    box("pn_main", (0.14, 0.02, 0.07), blk, bevel=0.003, parent=root, loc=(0, -D_ + 0.002, H_ / 2 - 0.1))
+    box("pn_main_h", (0.08, 0.025, 0.02), blk, bevel=0.003, parent=root, loc=(0, -D_ - 0.012, H_ / 2 - 0.1))
+    text("pn_main_t", "MAIN", 0.014, "white", font_path, extrude=0.0003, parent=root, loc=(0.0, -D_ - 0.0005, H_ / 2 - 0.135), rot=(R(90), 0, 0))
+    for col, cx in ((0, -0.068), (1, 0.068)):
+        for row in range(8):
+            z = H_ / 2 - 0.2 - row * 0.052
+            f = box(f"pn_bf{col}{row}", (0.11, 0.02, 0.046), blk, bevel=0.002, parent=root, loc=(cx, -D_ + 0.002, z))
+            P["faces"][(col, row)] = f
+            pv = empty(f"pn_pv{col}{row}", parent=root, loc=(cx + (0.012 if col == 0 else -0.012), -D_ - 0.008, z))
+            box(f"pn_h{col}{row}", (0.016, 0.026, 0.018), blk, bevel=0.003, parent=pv, loc=(0, -0.012, 0))
+            P["handles"][(col, row)] = pv
+            amp = "15" if (row + col) % 3 else "20"
+            if (col, row) == BS_HERO:
+                amp = "15"
+            text(f"pn_a{col}{row}", amp, 0.011, "white", font_path, extrude=0.0002, parent=root,
+                 loc=(cx + (-0.036 if col == 0 else 0.036), -D_ - 0.0085, z), rot=(R(90), 0, 0))
+            set_panel_breaker(P, (col, row), "on")
+    return P
+
+
+def set_panel_breaker(P, key, state="on", u=1.0):
+    """state on / trip / off; u 0..1 blends from ON to the state (for snaps)."""
+    col = key[0]
+    sgn = 1 if col == 0 else -1
+    a = {"on": 32.0, "trip": 0.0, "off": -32.0}[state] if isinstance(state, str) else state
+    a = 32.0 + (a - 32.0) * u
+    P["handles"][key].rotation_euler = (0, 0, R(sgn * a))
+
+
+def build_space_heater(name="heater", loc=(0, 0, 0), rot_z=0.0, parent=None):
+    """Generic portable heater (no brand): rounded box, front grille with glowing coils (H['coils'])."""
+    H = {}
+    root = H["root"] = empty(name, parent=parent, loc=loc, rot=(0, 0, rot_z))
+    shell = _flatmat("sh_shell", "#D9DDE2", 0.35, coat=0.4)
+    box(name + "_body", (0.26, 0.13, 0.34), shell, bevel=0.03, parent=root, loc=(0, 0, 0.19))
+    box(name + "_foot", (0.3, 0.17, 0.025), "dark", bevel=0.008, parent=root, loc=(0, 0, 0.0125))
+    box(name + "_grille_bg", (0.2, 0.01, 0.2), _flatmat("deep_black", "#020203", 0.9), parent=root, loc=(0, -0.062, 0.2))
+    H["coils"] = []
+    for k in range(5):
+        H["coils"].append(cyl(name + "_coil", 0.006, 0.18, "dark", along="x", segs=12, parent=root, loc=(0, -0.064, 0.13 + k * 0.035)))
+    for k in range(7):
+        cyl(name + "_bar", 0.0025, 0.2, "steel", segs=8, parent=root, loc=(-0.09 + k * 0.03, -0.07, 0.2))
+    cyl(name + "_knob", 0.018, 0.02, "dark", along="y", parent=root, loc=(0.085, -0.066, 0.33))
+    return H
+
+
+def build_basement(font_path=None, loc=BS_LOC):
+    """Unfinished US basement seen from the front (camera at -Y): concrete block back wall with the breaker panel,
+    an open stud wall to its right with a white branch cable running through the studs to an outlet box,
+    two space heaters on a power strip, water heater on the left, floor joists and a bare bulb overhead.
+    Returns dict with root, panel, cable, heaters, handy local points."""
+    B = {}
+    root = B["root"] = empty("basement", loc=loc)
+    o = Vector(loc)
+    block = _flatmat("bs_block", "#5E646B", 0.85, bump=(9, 0.12))
+    mortar = _flatmat("bs_mortar", "#4A4F56", 0.95)
+    wood = _flatmat("bs_wood", "#C49A6C", 0.7, bump=(25, 0.08))
+    W_ = BS_WALL_Y
+    box("bs_floor", (8, 8, 0.1), "concrete", parent=root, loc=(0, -2.0, -0.05))
+    box("bs_wall", (8, 0.2, 2.5), block, parent=root, loc=(0, W_ + 0.1, 1.25))
+    for k in range(13):                                       # mortar courses (8 in blocks)
+        box("bs_mc", (8, 0.004, 0.008), mortar, parent=root, loc=(0, W_ - 0.001, 0.2 * k))
+    for k in range(-10, 11):
+        for r in range(12):
+            box("bs_mv", (0.008, 0.004, 0.2), mortar, parent=root, loc=(0.4 * k + (0.2 if r % 2 else 0), W_ - 0.001, 0.1 + 0.2 * r))
+    box("bs_side", (0.2, 8, 2.5), block, parent=root, loc=(-2.2, -2.0, 1.25))
+    # joists + subfloor overhead
+    box("bs_subfloor", (8, 8, 0.02), wood, parent=root, loc=(0, -2.0, 2.52))
+    for k in range(-6, 7):
+        box("bs_joist", (0.04, 8, 0.24), wood, parent=root, loc=(k * 0.406, -2.0, 2.39))
+    # stud wall: bottom/top plates + studs 16 in on centre, in front of the block wall
+    sy = W_ - 0.045
+    box("bs_plate_b", (2.1, 0.089, 0.038), wood, parent=root, loc=(1.15, sy, 0.019))
+    box("bs_plate_t", (2.1, 0.089, 0.038), wood, parent=root, loc=(1.15, sy, 2.25))
+    for k in range(6):
+        box("bs_stud", (0.038, 0.089, 2.2), wood, parent=root, loc=(0.15 + k * 0.406, sy, 1.13))
+    # branch cable: out of the panel side, through the studs, down to an outlet box
+    px, pz = BS_PANEL[0], BS_PANEL[2]
+    sheath = _flatmat("bs_sheath", "#E6D9B0", 0.5)
+    cz = BS_CABLE_Z
+    B["cable_pts"] = [(px + 0.18, sy, cz), (1.6, sy, cz), (1.66, sy, cz - 0.06), (1.66, sy, 0.55)]
+    B["cable"] = _curve("bs_cable", B["cable_pts"], 0.011, sheath, parent=root)
+    for k in range(4):                                       # staples
+        box("bs_staple", (0.012, 0.004, 0.02), "steel", parent=root, loc=(1.66 + 0.02, sy, 1.0 - k * 0.15))
+    ob = B["outlet"] = Vector((1.66, W_ - 0.1, 0.45))
+    box("bs_obox", (0.06, 0.05, 0.1), _flatmat("bs_obox", "#3C4048", 0.4, metal=0.8), parent=root, loc=tuple(ob))
+    box("bs_orcpt", (0.045, 0.01, 0.08), "white", bevel=0.003, parent=root, loc=tuple(ob + Vector((0, -0.028, 0))))
+    # heaters + power strip + cords
+    B["heaters"] = [build_space_heater("heater_a", loc=(0.85, 0.75, 0.0), rot_z=R(12), parent=root),
+                    build_space_heater("heater_b", loc=(1.35, 0.7, 0.0), rot_z=R(-10), parent=root)]
+    strip = Vector((1.2, 1.15, 0.02))
+    box("bs_strip", (0.32, 0.06, 0.035), _flatmat("bs_strip", "#E1E4E8", 0.4), bevel=0.008, parent=root, loc=tuple(strip))
+    B["strip_led"] = box("bs_strip_led", (0.012, 0.004, 0.008), "amber_glow", parent=root, loc=tuple(strip + Vector((-0.13, -0.031, 0.006))))
+    _curve("bs_cord_s", [tuple(strip + Vector((0.16, 0, 0))), (1.55, 1.3, 0.02), (1.64, W_ - 0.14, 0.2), tuple(ob + Vector((0, -0.04, -0.02)))], 0.005, "dark", parent=root, kind="BEZIER")
+    _curve("bs_cord_a", [(0.85, 0.83, 0.05), (0.95, 1.05, 0.01), tuple(strip + Vector((-0.08, -0.02, 0.01)))], 0.004, "dark", parent=root, kind="BEZIER")
+    _curve("bs_cord_b", [(1.35, 0.78, 0.05), (1.3, 1.0, 0.01), tuple(strip + Vector((0.04, -0.02, 0.01)))], 0.004, "dark", parent=root, kind="BEZIER")
+    # water heater + gas-free electric look, shelf with boxes on the left
+    cyl("bs_wh", 0.28, 1.45, _flatmat("bs_wh", "#E9ECEF", 0.3, coat=0.5), parent=root, loc=(-1.45, 1.05, 0.75), bevel=0.02)
+    cyl("bs_wh_top", 0.24, 0.04, "steel", parent=root, loc=(-1.45, 1.05, 1.49))
+    for dx in (-0.08, 0.08):
+        cyl("bs_wh_pipe", 0.015, 0.9, "steel", parent=root, loc=(-1.45 + dx, 1.05, 1.95))
+    box("bs_wh_label", (0.12, 0.002, 0.18), _flatmat("bs_lbl", "#F59E0B", 0.6), parent=root, loc=(-1.45, 0.77, 0.9), rot=(0, 0, 0))
+    for k, (x, z, c) in enumerate([(-0.95, 0.16, "#7A5B3A"), (-0.7, 0.13, "#8B6A45"), (-0.82, 0.42, "#6E5233")]):
+        box("bs_box", (0.32, 0.3, 0.26), _flatmat(f"bs_cb{k}", c, 0.9, bump=(40, 0.05)), bevel=0.01, parent=root, loc=(x, 1.25, z))
+    # panel on the block wall, conduit up to the joists
+    B["panel"] = build_breaker_panel(font_path, parent=root, loc=BS_PANEL)
+    cyl("bs_conduit", 0.02, 0.62, "steel", parent=root, loc=(px - 0.08, W_ - 0.05, pz + 0.38 + 0.31))
+    # bare bulb on a porcelain socket
+    box("bs_socket", (0.08, 0.08, 0.04), "white", parent=root, loc=(0.2, 0.4, 2.25))
+    B["bulb"] = ball("bs_bulb", 0.04, "white_glow", scale=(1, 1, 1.3), parent=root, loc=(0.2, 0.4, 2.18))
+    return B
+
+
+GB_W, GB_H = 0.8, 1.1               # giant breaker housing (lab), local XZ plane, faces -Y
+GB_PIVOT = (-0.05, 0.0, 0.33)       # moving contact arm pivot
+GB_TIP = (-0.27, 0.0, -0.07)        # moving contact tip (closed)
+GB_STRIP = (0.18, 0.0, 0.30)        # bimetal strip top mount
+GB_STRIP_L = 0.42
+GB_TRIPBAR = (0.31, 0.0, 0.10)      # trip bar pivot (top)
+GB_COIL = (0.11, 0.0, -0.36)        # electromagnet centre (axis X)
+GB_SEG = 8
+
+
+def build_giant_breaker(name="gb", loc=(0, 0, 0), font_path=None):
+    """Oversized cutaway of a residential thermal-magnetic breaker for the Latch Lab (~0.8 x 1.1 m), mechanism in
+    the local XZ plane, viewer at -Y: handle, moving contact arm + spring, fixed contact + line strap, arc chute,
+    braid, bimetal strip (brass left layer, steel right layer, 8 hinged segments), trip bar + latch link,
+    electromagnet (coil + plunger), load lug, current particles, front cover (solid) for the closed look.
+    Use set_giant_breaker()."""
+    G = {}
+    root = G["root"] = empty(name, loc=loc)
+    case = _flatmat("gb_case", "#23272E", 0.5, coat=0.2)
+    copper = _flatmat("gb_copper", "#B8652E", 0.3, metal=1.0)
+    brass = _flatmat("gb_brass", "#C99A3A", 0.3, metal=1.0)
+    silver = _flatmat("gb_silver", "#D8DCE2", 0.2, metal=1.0)
+    G["mats"] = {"copper": copper, "brass": brass, "steel": mat("steel")}
+    w, h = GB_W, GB_H
+    box(name + "_back", (w, 0.03, h), case, bevel=0.02, parent=root, loc=(0, 0.1, 0))
+    for sx in (-1, 1):
+        box(name + "_side", (0.03, 0.2, h), case, bevel=0.01, parent=root, loc=(sx * (w / 2 - 0.015), 0.0, 0))
+    for sz in (-1, 1):
+        box(name + "_tb", (w, 0.2, 0.03), case, bevel=0.01, parent=root, loc=(0, 0.0, sz * (h / 2 - 0.015)))
+    G["cover"] = box(name + "_cover", (w, 0.03, h), case, bevel=0.02, parent=root, loc=(0, -0.11, 0))
+    G["cover_lbl"] = text(name + "_cover_t", "15", 0.12, "white", font_path, extrude=0.002, parent=root, loc=(0.2, -0.127, 0.33), rot=(R(90), 0, 0))
+    # handle (sticks out the top)
+    hp = G["handle"] = empty(name + "_hpv", parent=root, loc=(0, 0, 0.47))
+    cyl(name + "_hbase", 0.07, 0.12, case, along="y", parent=hp)
+    box(name + "_handle", (0.07, 0.09, 0.24), _flatmat("gb_handle", "#111317", 0.4, coat=0.3), bevel=0.01, parent=hp, loc=(0, 0, 0.13))
+    # moving contact arm on its pivot
+    pv = G["arm"] = empty(name + "_armpv", parent=root, loc=GB_PIVOT)
+    d = Vector(GB_TIP) - Vector(GB_PIVOT)
+    arm = box(name + "_arm", (0.035, 0.03, d.length), copper, bevel=0.005, parent=pv, loc=tuple(d / 2),
+              rot=(0, math.atan2(d.x, d.z), 0))
+    G["tip"] = cyl(name + "_tipc", 0.03, 0.035, silver, along="y", parent=pv, loc=tuple(d))
+    cyl(name + "_pin", 0.025, 0.08, "steel", along="y", parent=root, loc=GB_PIVOT)
+    # fixed contact + line strap + stab clip
+    fx, fz = GB_TIP[0] - 0.035, GB_TIP[2] - 0.03
+    G["fixed"] = cyl(name + "_fixc", 0.03, 0.035, silver, along="y", parent=root, loc=(fx, 0, fz))
+    box(name + "_strap_h", (0.09, 0.03, 0.025), copper, parent=root, loc=(fx - 0.03, 0, fz - 0.03))
+    box(name + "_strap_v", (0.025, 0.03, 0.46), copper, parent=root, loc=(-0.335, 0, fz - 0.26))
+    box(name + "_stab", (0.06, 0.06, 0.05), silver, bevel=0.005, parent=root, loc=(-0.335, 0, -0.52))
+    # arc chute (stack of steel plates under the contacts)
+    G["chute"] = []
+    for k in range(6):
+        G["chute"].append(box(name + "_arc", (0.13, 0.05, 0.008), "steel", parent=root, loc=(-0.2, 0, -0.16 - k * 0.026)))
+    # main spring from the left wall to the arm
+    G["spring_rt"] = empty(name + "_sprt", parent=root, loc=(-0.37, 0, 0.17))
+    G["spring"] = helix(name + "_spring", 0.022, 0.0045, 0.0, 1.0, 9, "steel", parent=G["spring_rt"])
+    G["spring_at"] = Vector((0.0, 0.0, 0.0)) + d * 0.45       # attach point on the arm (pivot local)
+    # braid from the arm pivot to the bimetal top
+    _curve(name + "_braid", [GB_PIVOT, (0.05, -0.01, 0.42), (0.14, -0.01, 0.38), (GB_STRIP[0], 0, GB_STRIP[2] + 0.03)], 0.012,
+           _flatmat("gb_braid", "#9C5A2E", 0.6, metal=0.8, bump=(300, 0.4)), parent=root, kind="BEZIER")
+    box(name + "_smount", (0.09, 0.07, 0.06), case, bevel=0.005, parent=root, loc=(GB_STRIP[0], 0, GB_STRIP[2] + 0.03))
+    # bimetal strip: chain of hinged segments; brass layer (-X side) and steel layer (+X side)
+    G["seg"] = []; G["brass"] = []; G["steel_l"] = []
+    sl = GB_STRIP_L / GB_SEG
+    par = root; p0 = GB_STRIP
+    for k in range(GB_SEG):
+        e = empty(name + f"_seg{k}", parent=par, loc=p0 if k == 0 else (0, 0, -sl))
+        G["seg"].append(e)
+        G["brass"].append(box(name + "_br", (0.018, 0.045, sl * 1.02), brass, parent=e, loc=(-0.009, 0, -sl / 2)))
+        G["steel_l"].append(box(name + "_st", (0.018, 0.045, sl * 1.02), "steel", parent=e, loc=(0.009, 0, -sl / 2)))
+        par = e
+    G["strip_tip"] = empty(name + "_stip", parent=par, loc=(0, 0, -sl))
+    # trip bar (pivot at top) + latch link to the handle
+    tb = G["tripbar"] = empty(name + "_tbpv", parent=root, loc=GB_TRIPBAR)
+    G["tripbar_m"] = box(name + "_tbar", (0.03, 0.05, 0.52), _flatmat("gb_tbar", "#3A4250", 0.4, metal=0.5), bevel=0.005, parent=tb, loc=(0, 0, -0.26))
+    cyl(name + "_tbpin", 0.02, 0.07, "steel", along="y", parent=root, loc=GB_TRIPBAR)
+    lk = Vector((0.04, 0, 0.42)) - Vector(GB_TRIPBAR)
+    G["latch"] = box(name + "_latch", (0.025, 0.04, lk.length), _flatmat("gb_latch", "#5A6372", 0.4, metal=0.6), parent=root,
+                     loc=tuple(Vector(GB_TRIPBAR) + lk / 2), rot=(0, math.atan2(lk.x, lk.z), 0))
+    # electromagnet: copper coil (windings) around a steel plunger, axis X
+    cx, cz = GB_COIL[0], GB_COIL[2]
+    G["coil"] = cyl(name + "_coil", 0.055, 0.2, copper, along="x", parent=root, loc=GB_COIL, bevel=0.005)
+    G["wind"] = []
+    for k in range(9):
+        G["wind"].append(torus(name + "_wind", 0.056, 0.006, copper, segs=32, rs=8, along="x", parent=root, loc=(cx - 0.09 + k * 0.0225, 0, cz)))
+    G["plunger"] = cyl(name + "_plg", 0.024, 0.2, "steel", along="x", parent=root, loc=(cx + 0.07, 0, cz))
+    G["plunger_x0"] = cx + 0.07
+    # lead from strip tip to coil, coil to load lug
+    G["lead"] = _curve(name + "_lead", [(GB_STRIP[0], 0, GB_STRIP[2] - GB_STRIP_L), (0.12, -0.02, -0.2), (cx - 0.1, 0, cz)], 0.009,
+                       _flatmat("gb_lead", "#9C5A2E", 0.6, metal=0.8, bump=(300, 0.4)), parent=root, kind="BEZIER")
+    box(name + "_lstrap", (0.025, 0.03, 0.12), copper, parent=root, loc=(cx + 0.11, 0, cz - 0.07))
+    box(name + "_load", (0.09, 0.07, 0.07), silver, bevel=0.005, parent=root, loc=(0.3, 0, -0.5))
+    cyl(name + "_screw", 0.025, 0.02, "steel", along="y", parent=root, loc=(0.3, -0.045, -0.5))
+    box(name + "_lstrap2", (0.2, 0.03, 0.025), copper, parent=root, loc=(0.22, 0, cz - 0.13))
+    # current particles
+    G["parts"] = [ball(name + "_p", 0.009, "amber_glow", parent=root) for _ in range(26)]
+    G["spark"] = ball(name + "_spark", 0.05, "amber_glow", parent=root, loc=(GB_TIP[0] - 0.02, -0.03, GB_TIP[2] - 0.01))
+    G["sparks"] = [ball(name + "_sp", 0.008, "amber_glow", parent=root) for _ in range(10)]
+    return G
+
+
+def giant_breaker_path(G):
+    """Current path (breaker local) through the mechanism, using the strip's live shape."""
+    bpy.context.view_layer.update()
+    inv = G["root"].matrix_world.inverted()
+    strip = [inv @ s.matrix_world.translation for s in G["seg"]] + [inv @ G["strip_tip"].matrix_world.translation]
+    tip = inv @ (G["arm"].matrix_world @ (Vector(GB_TIP) - Vector(GB_PIVOT)))
+    cx, cz = GB_COIL[0], GB_COIL[2]
+    return ([Vector(p) for p in ((-0.335, -0.04, -0.52), (-0.335, -0.04, GB_TIP[2] - 0.06), (GB_TIP[0] - 0.035, -0.04, GB_TIP[2] - 0.03))]
+            + [tip, Vector(GB_PIVOT), Vector((0.05, -0.04, 0.42)), Vector((GB_STRIP[0], -0.04, GB_STRIP[2] + 0.03))]
+            + [p + Vector((0, -0.04, 0)) for p in strip]
+            + [Vector(p) for p in ((0.12, -0.05, -0.2), (cx - 0.1, -0.07, cz), (cx + 0.1, -0.07, cz), (cx + 0.11, -0.05, cz - 0.13), (0.3, -0.05, -0.5), (0.3, -0.05, -0.62))])
+
+
+def set_giant_breaker(G, t=0.0, cover=False, handle=0.0, open_=0.0, bend=0.0, heat=0.0, tripbar=0.0, latch_glow=False,
+                      coil_glow=False, plunger=0.0, flow=0.0, surge=0.0, spark=0.0, glow=()):
+    """handle: -1 ON .. 0 tripped .. +1 OFF; open_ 0..1 contacts apart; bend 0..1 bimetal curl (1 = touches the trip
+    bar); heat 0..1 glow of the strip; tripbar 0..1 kicked; plunger 0..1 yanked; flow 0..1 current particles,
+    surge 0..1 fast and bright; spark 0..1 arc flash at the contacts; glow subset of brass, steel, spring, coil."""
+    show(G["cover"], cover); G["cover_lbl"].hide_render = not cover
+    G["handle"].rotation_euler = (0, R(-30 * handle), 0)
+    G["arm"].rotation_euler = (0, R(-24 * open_), 0)
+    # spring: from its anchor to the attach point on the arm (shorter when open)
+    bpy.context.view_layer.update()
+    inv = G["root"].matrix_world.inverted()
+    at = inv @ (G["arm"].matrix_world @ G["spring_at"])
+    a0 = G["spring_rt"].location
+    v = at - a0
+    G["spring_rt"].rotation_euler = v.to_track_quat("X", "Z").to_euler()
+    G["spring_rt"].scale = (v.length, 1, 1)
+    G["spring"].material_slots[0].material = mat("amber_glow") if "spring" in glow else mat("steel")
+    ang = R(33.0) * bend / GB_SEG
+    for k, s in enumerate(G["seg"]):
+        s.rotation_euler = (0, ang if k else ang * 0.5, 0)
+    hot = heat > 0.5
+    for o in G["brass"]:
+        o.material_slots[0].material = mat("amber_glow") if (hot or "brass" in glow) else G["mats"]["brass"]
+    for o in G["steel_l"]:
+        o.material_slots[0].material = mat("amber_soft") if hot else (mat("cyan_glow") if "steel" in glow else G["mats"]["steel"])
+    G["tripbar"].rotation_euler = (0, R(-9 * tripbar), 0)
+    G["latch"].material_slots[0].material = mat("amber_glow") if latch_glow else _cache["gb_latch"]
+    G["tripbar_m"].material_slots[0].material = mat("amber_glow") if latch_glow else _cache["gb_tbar"]
+    cm = mat("amber_glow") if coil_glow else G["mats"]["copper"]
+    G["coil"].material_slots[0].material = cm
+    for o in G["wind"]:
+        o.material_slots[0].material = cm
+    G["plunger"].location = (G["plunger_x0"] + 0.06 * plunger, 0, GB_COIL[2])
+    path = giant_breaker_path(G)
+    on_ = flow > 0.02 and open_ < 0.3
+    sp = 0.35 + 1.6 * surge
+    for k, o in enumerate(G["parts"]):
+        u = (t * sp * 0.4 + k / len(G["parts"])) % 1.0
+        o.location = _path_point(path, u); o.hide_render = not on_
+        s_ = max(flow, 1e-3) * (1 + 0.8 * surge); o.scale = (s_,) * 3
+    G["spark"].hide_render = spark < 0.02
+    G["spark"].scale = (0.3 + 1.4 * spark,) * 3
+    for k, o in enumerate(G["sparks"]):
+        a = 2 * math.pi * k / len(G["sparks"]) + 0.7
+        r_ = 0.04 + 0.22 * (1 - spark)
+        o.location = (GB_TIP[0] - 0.02 + r_ * math.cos(a), -0.03, GB_TIP[2] - 0.02 + r_ * math.sin(a) * 0.8)
+        o.hide_render = not (0.02 < spark < 0.98)
