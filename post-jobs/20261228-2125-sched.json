@@ -1,0 +1,77 @@
+{
+  "type": "posts",
+  "posts": [
+    {
+      "ref": "007-facebook",
+      "service": "facebook",
+      "text": "What if a truck's brakes fail on a steep downhill? 🚛 Hot brakes fade, so mountain highways have runaway truck ramps: deep, round gravel that swallows the wheels and stops an 80,000-pound truck. Have you ever seen one used? Tell us below! #howitworks #trucks #engineering #safety #roadtrip",
+      "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/007-runaway-truck-ramp/runaway-truck-ramp.mp4",
+      "dueAt": "2026-12-29T07:30:00+08:00",
+      "metadata": {
+        "facebook": {
+          "type": "reel"
+        }
+      }
+    },
+    {
+      "ref": "007-tiktok",
+      "service": "tiktok",
+      "text": "What happens if a truck's brakes fail on a steep downhill? 🚛 That gravel lane on the side of the mountain is there for a reason. Have you ever seen one used? #howitworks #trucks #engineering #roadtrip #fyp",
+      "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/007-runaway-truck-ramp/runaway-truck-ramp.mp4",
+      "dueAt": "2026-12-29T07:45:00+08:00",
+      "metadata": {
+        "tiktok": {
+          "isAiGenerated": true
+        }
+      }
+    },
+    {
+      "ref": "008-facebook",
+      "service": "facebook",
+      "text": "Why doesn't a pressure cooker explode? At 15 psi, water boils at about 250°F (121°C), and the steam pushes on the lid with almost 1,000 lb (430 kg). Steel lugs, a pressure lock, the regulator, a backup valve and a rubber plug all work together so the steam always has a safe way out. Do you use one at home? 👇 #howitworks #pressurecooker #kitchen #engineering #science",
+      "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/008-pressure-cooker-valve/pressure-cooker-valve.mp4",
+      "dueAt": "2026-12-30T09:30:00+08:00",
+      "metadata": {
+        "facebook": {
+          "type": "reel"
+        }
+      }
+    },
+    {
+      "ref": "008-tiktok",
+      "service": "tiktok",
+      "text": "Why doesn't a pressure cooker explode? 🍲 Almost 1,000 pounds of steam push on the lid, and three escape routes keep it safe. Did you know about the rubber plug? #howitworks #pressurecooker #kitchenscience #engineering #fyp",
+      "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/008-pressure-cooker-valve/pressure-cooker-valve.mp4",
+      "dueAt": "2026-12-30T10:30:00+08:00",
+      "metadata": {
+        "tiktok": {
+          "isAiGenerated": true
+        }
+      }
+    },
+    {
+      "ref": "009-facebook",
+      "service": "facebook",
+      "text": "How does a gas pump know your tank is full? A tiny hole near the nozzle tip lets air in while fuel flows through a venturi. When gas covers the hole, the suction spikes, a diaphragm trips a latch, and a spring snaps the valve shut. No chip, no sensor. Does your pump ever click off early? 👇 #howitworks #gasstation #cars #engineering #science",
+      "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/009-gas-pump-shutoff/gas-pump-shutoff.mp4",
+      "dueAt": "2026-12-30T11:30:00+08:00",
+      "metadata": {
+        "facebook": {
+          "type": "reel"
+        }
+      }
+    },
+    {
+      "ref": "009-tiktok",
+      "service": "tiktok",
+      "text": "How does a gas pump know your tank is full? ⛽ It's a tiny hole at the tip of the nozzle and a puff of air. Did you know this? #howitworks #gasstation #carfacts #engineering #fyp",
+      "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/009-gas-pump-shutoff/gas-pump-shutoff.mp4",
+      "dueAt": "2026-12-30T12:30:00+08:00",
+      "metadata": {
+        "tiktok": {
+          "isAiGenerated": true
+        }
+      }
+    }
+  ]
+}
