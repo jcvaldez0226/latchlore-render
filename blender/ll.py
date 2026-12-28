@@ -2910,3 +2910,297 @@ def set_giant_breaker(G, t=0.0, cover=False, handle=0.0, open_=0.0, bend=0.0, he
         r_ = 0.04 + 0.22 * (1 - spark)
         o.location = (GB_TIP[0] - 0.02 + r_ * math.cos(a), -0.03, GB_TIP[2] - 0.02 + r_ * math.sin(a) * 0.8)
         o.hide_render = not (0.02 < spark < 0.98)
+
+# ---------------------------------------------------------------- suburban street, seat belt, giant retractor (013)
+
+SB_LOC = (160.0, 0.0, 0.0)         # suburban street origin; road along Y, cars drive toward +Y in the lane at x=+1.6
+SB_LANE = 1.6
+
+
+def ribbon(name, pts, width, normal, material, parent=None, thick=0.003):
+    """Flat strip (seat-belt webbing, spiral springs) through local points. The strip faces `normal` (a vector, or a
+    list with one vector per point); width runs across. Update the shape later with set_ribbon (same point count)."""
+    bm = bmesh.new()
+    vs = []
+    for p, s in _ribbon_edges(pts, width, normal):
+        vs.append((bm.verts.new(p - s), bm.verts.new(p + s)))
+    for i in range(len(vs) - 1):
+        bm.faces.new((vs[i][0], vs[i + 1][0], vs[i + 1][1], vs[i][1]))
+    o = _finish(bm, name, material, smooth_angle=60, parent=parent)
+    if thick:
+        md = o.modifiers.new("solid", "SOLIDIFY"); md.thickness = thick; md.offset = 0.0
+    return o
+
+
+def _ribbon_edges(pts, width, normal):
+    P = [Vector(p) for p in pts]
+    out = []
+    for i, p in enumerate(P):
+        a = P[max(i - 1, 0)]; b = P[min(i + 1, len(P) - 1)]
+        t = (b - a); t = t.normalized() if t.length > 1e-9 else Vector((0, 0, 1))
+        n = Vector(normal[i]) if isinstance(normal, (list, tuple)) and len(normal) == len(P) and not isinstance(normal[0], (int, float)) else Vector(normal)
+        s = t.cross(n)
+        if s.length < 1e-6:
+            s = t.cross(Vector((0, 0, 1))) if abs(t.z) < 0.9 else t.cross(Vector((1, 0, 0)))
+        out.append((p, s.normalized() * width / 2))
+    return out
+
+
+def set_ribbon(o, pts, width, normal):
+    co = []
+    for p, s in _ribbon_edges(pts, width, normal):
+        co += [p - s, p + s]
+    for v, c in zip(o.data.vertices, co):
+        v.co = c
+    o.data.update()
+
+
+def path_point(pts, s):
+    """Point and unit tangent at arc length s along a polyline (clamped)."""
+    P = [Vector(p) for p in pts]
+    for a, b in zip(P, P[1:]):
+        L = (b - a).length
+        if s <= L or b is P[-1]:
+            u = max(0.0, min(1.0, s / L if L else 0.0)); return a.lerp(b, u), (b - a).normalized()
+        s -= L
+    return P[-1], (P[-1] - P[-2]).normalized()
+
+
+def webbing_mat():
+    return _flatmat("webbing", "#6B7280", 0.75, bump=(900, 0.35))
+
+
+def build_house(name, loc, rot_z=0.0, body="#D9D2C3", roof="#3A3F47", trim="#F0F3F7", parent=None, w=8.0, d=9.0, h=3.0):
+    """Generic one-story US house with a gable roof and an attached garage, front facing local -Y."""
+    r = empty(name, parent, loc, (0, 0, rot_z))
+    bm = _flatmat("house_" + body.strip("#"), body, 0.85, bump=(40, 0.15))
+    rm = _flatmat("roof_" + roof.strip("#"), roof, 0.9, bump=(70, 0.4))
+    tm = _flatmat("trim_" + trim.strip("#"), trim, 0.5)
+    box(name + "_body", (w, d, h), bm, parent=r, loc=(0, 0, h / 2))
+    pitch = R(28); half = d / 2 + 0.4; slope = half / math.cos(pitch)
+    for sy in (-1, 1):
+        box(name + "_roof", (w + 0.8, slope, 0.14), rm, parent=r,
+            loc=(0, sy * half / 2, h + math.tan(pitch) * half / 2), rot=(sy * pitch, 0, 0))
+    for sx in (-1, 1):                                       # gable end walls (triangles) as thin wedges
+        tri = bmesh.new()
+        hh = math.tan(pitch) * (d / 2)
+        v = [tri.verts.new((sx * w / 2, -d / 2, h)), tri.verts.new((sx * w / 2, d / 2, h)), tri.verts.new((sx * w / 2, 0, h + hh))]
+        tri.faces.new(v if sx > 0 else v[::-1])
+        _finish(tri, name + "_gend", bm, parent=r)
+    box(name + "_door", (1.0, 0.06, 2.1), _flatmat("door_navy", "#0B2A5C", 0.4, coat=0.5), parent=r, loc=(-1.2, -d / 2 - 0.02, 1.05))
+    box(name + "_garage", (2.8, 0.06, 2.2), tm, parent=r, loc=(w / 2 - 1.8, -d / 2 - 0.02, 1.1))
+    for k in range(4):
+        box(name + "_gline", (2.8, 0.07, 0.02), _flatmat("trim_line", "#C9CDD3", 0.6), parent=r, loc=(w / 2 - 1.8, -d / 2 - 0.03, 0.5 + k * 0.5))
+    for x in (-3.0, 0.3):
+        box(name + "_win", (1.2, 0.05, 1.1), "glass_dark", parent=r, loc=(x, -d / 2 - 0.03, 1.6))
+        box(name + "_wtrim", (1.36, 0.04, 1.26), tm, parent=r, loc=(x, -d / 2 - 0.015, 1.6))
+    box(name + "_drive", (3.0, 6.0, 0.03), _flatmat("sb_conc", "#9A9EA4", 0.75, bump=(8, 0.1)), parent=r, loc=(w / 2 - 1.8, -d / 2 - 3.0, 0.015))
+    return r
+
+
+def build_tree(loc, h=6.0, parent=None, seed=0):
+    t = empty("tree", parent, loc)
+    leaf = _flatmat("leaf", "#2F4A2A", 0.9, bump=(25, 0.6))
+    bark = _flatmat("bark2", "#4A3A2C", 0.9, bump=(50, 0.3))
+    cyl("trunk", 0.16, h * 0.5, bark, segs=10, parent=t, loc=(0, 0, h * 0.25))
+    for k, (dx, dy, dz, rr) in enumerate([(0, 0, 0.72, 0.32), (0.18, 0.1, 0.62, 0.24), (-0.17, -0.08, 0.64, 0.25), (0.05, -0.15, 0.85, 0.2)]):
+        ball("crown", h * rr, leaf, scale=(1, 1, 0.85), parent=t, loc=(h * dx, h * dy, h * dz))
+    return t
+
+
+def build_suburb_street(font_path=None, loc=SB_LOC):
+    """US residential street: two-lane asphalt road along Y (no center line), curbs, sidewalks, lawns, houses both
+    sides, trees, mailboxes. Returns parts dict."""
+    P = {}
+    root = P["root"] = empty("suburb", loc=loc)
+    asph = _flatmat("sb_asph", "#2B2D31", 0.85, bump=(60, 0.2))
+    conc = _flatmat("sb_conc", "#9A9EA4", 0.75, bump=(8, 0.1))
+    lawn = _flatmat("sb_lawn", "#4E6B34", 0.95, bump=(120, 0.5))
+    box("sb_ground", (70, 300, 0.1), lawn, parent=root, loc=(0, 60, -0.06))
+    box("sb_road", (7.0, 300, 0.04), asph, parent=root, loc=(0, 60, 0.0))
+    for sx in (-1, 1):
+        box("sb_curb", (0.18, 300, 0.15), conc, parent=root, loc=(sx * 3.59, 60, 0.06))
+        box("sb_walk", (1.5, 300, 0.08), conc, parent=root, loc=(sx * 4.95, 60, 0.05))
+        for k in range(-40, 160):
+            box("sb_joint", (1.5, 0.02, 0.004), "dark", parent=root, loc=(sx * 4.95, k * 1.5, 0.092))
+    cols = [("#D9D2C3", "#3A3F47"), ("#8FA3B5", "#2E3238"), ("#C8B49A", "#4A3E36"), ("#E6E2D8", "#33404F"), ("#A7B49A", "#3A3F47")]
+    k = 0
+    for sx in (-1, 1):
+        for y in range(-30, 140, 15):
+            body, roof = cols[k % len(cols)]; k += 1
+            build_house("house", (sx * 13.5, y, 0.0), rot_z=(-90 if sx > 0 else 90), body=body, roof=roof, parent=root)
+            build_tree((sx * 6.6, y + 6.0, 0.0), h=5.5 + (k % 3), parent=root)
+            mb = empty("mailbox", root, (sx * 4.0, y - 2.0, 0.0))
+            cyl("mb_post", 0.04, 1.0, "white", parent=mb, loc=(0, 0, 0.5))
+            box("mb_box", (0.22, 0.45, 0.22), "dark", bevel=0.05, parent=mb, loc=(0, 0, 1.1))
+    P["ball"] = ball("sb_ball", 0.11, _flatmat("kid_ball", "#D8402A", 0.4, coat=0.6), parent=root, loc=(5.0, 30.0, 0.11))
+    box("sb_ball_band", (0.225, 0.02, 0.225), "white", parent=P["ball"])
+    return P
+
+
+def build_seatbelt(C, font_path=None):
+    """3-point belt for the driver of build_car_interior (Rivet seated). Webbing ribbons are reshaped each frame
+    with set_seatbelt. Returns dict: shoulder, lap, pillar (ribbons), bands (amber marks that ride the webbing),
+    dring, buckle, anchor (local points), retractor root (small cutaway retractor low on the B-pillar)."""
+    B = {}
+    root = C["root"]
+    wm = webbing_mat()
+    B["dring"] = Vector((0.40, 0.50, 1.22)); B["buckle"] = Vector((-0.25, 0.02, 0.50)); B["anchor"] = Vector((0.37, 0.14, 0.40))
+    B["ret_at"] = Vector((0.40, 0.55, 0.52))
+    box("sb_dring_plate", (0.03, 0.07, 0.1), "dark", bevel=0.01, parent=root, loc=tuple(B["dring"] + Vector((0.025, 0.02, 0.02))))
+    torus("sb_dring", 0.03, 0.006, "steel", along="x", parent=root, loc=tuple(B["dring"] + Vector((0.01, 0.0, 0.0))))
+    box("sb_buckle", (0.05, 0.035, 0.11), "dark", bevel=0.012, parent=root, loc=tuple(B["buckle"] + Vector((0, 0, -0.04))), rot=(R(-20), 0, 0))
+    box("sb_btn", (0.03, 0.01, 0.025), _flatmat("btn_red", "#B3261E", 0.4), parent=root, loc=tuple(B["buckle"] + Vector((0, -0.02, -0.02))))
+    box("sb_tongue", (0.05, 0.012, 0.05), "steel", bevel=0.005, parent=root, loc=tuple(B["buckle"] + Vector((0, 0.0, 0.03))))
+    box("sb_stalk", (0.03, 0.03, 0.18), "dark", parent=root, loc=tuple(B["buckle"] + Vector((0, 0.02, -0.15))))
+    box("sb_anchor", (0.03, 0.06, 0.05), "dark", bevel=0.01, parent=root, loc=tuple(B["anchor"]))
+    B["trim"] = box("sb_pillar_trim", (0.05, 0.12, 0.8), _flatmat("ci_trim", "#23272E", 0.6, bump=(150, 0.05)), bevel=0.015, parent=root, loc=(0.43, 0.56, 0.84))
+    n = 12
+    B["shoulder"] = ribbon("sb_shoulder", [B["dring"]] * n, 0.048, (0, -1, 0), wm, parent=root)
+    B["lap"] = ribbon("sb_lap", [B["buckle"]] * 6, 0.048, (0, -1, 0), wm, parent=root)
+    B["pillar"] = ribbon("sb_pillar", [B["ret_at"], B["dring"]], 0.046, (-1, 0, 0), wm, parent=root)
+    B["bands"] = [box("sb_band", (0.052, 0.004, 0.012), "amber_soft", parent=root) for _ in range(3)]
+    B["ret"] = build_giant_retractor("sb_ret", loc=(0, 0, 0), font_path=None, scale=0.16, parent=root)
+    B["ret"]["root"].location = tuple(B["ret_at"]); B["ret"]["root"].rotation_euler = (0, 0, R(90))
+    show(B["ret"]["root"], False)
+    B["n"] = n
+    return B
+
+
+def set_seatbelt(B, chest, hand=None, payout=0.0, pull=0.0):
+    """Shape the webbing around Rivet's chest joint (object `chest`), optionally pulled away by `hand` (world point,
+    weight `pull` 0..1). payout (m) slides the amber marks out of the D-ring."""
+    root = B["shoulder"].parent
+    inv = root.matrix_world.inverted()
+    cm = chest.matrix_world
+    path_c = [(0.20, -0.02, 0.36), (0.205, -0.145, 0.32), (0.10, -0.135, 0.22), (0.0, -0.13, 0.15),
+              (-0.10, -0.13, 0.07), (-0.20, -0.12, -0.03)]           # chest-local: over the shoulder, across the torso
+    body = [inv @ (cm @ Vector(p)) for p in path_c]
+    d, bk = B["dring"], B["buckle"]
+    pts = [d, d.lerp(body[0], 0.5)] + body + [body[-1].lerp(bk, 0.5), bk]
+    if hand is not None and pull > 0:
+        h = inv @ Vector(hand)
+        lifted = [d, d.lerp(h, 0.5), h, h.lerp(bk, 0.25), h.lerp(bk, 0.5), h.lerp(bk, 0.75), bk]
+        # resample both to the same count then blend
+        def res(P, m):
+            L = sum((b - a).length for a, b in zip(P, P[1:])); return [path_point(P, L * i / (m - 1))[0] for i in range(m)]
+        A = res(pts, B["n"]); Bp = res(lifted, B["n"])
+        pts = [a.lerp(b, pull) for a, b in zip(A, Bp)]
+    else:
+        L = sum((b - a).length for a, b in zip(pts, pts[1:]))
+        pts = [path_point(pts, L * i / (B["n"] - 1))[0] for i in range(B["n"])]
+    fwd = [(0, -1, 0)] * len(pts)
+    set_ribbon(B["shoulder"], pts, 0.048, fwd)
+    lap_c = [bk, inv @ (cm @ Vector((-0.12, -0.16, -0.16))), inv @ (cm @ Vector((0.0, -0.17, -0.17))),
+             inv @ (cm @ Vector((0.12, -0.16, -0.16))), inv @ (cm @ Vector((0.2, -0.12, -0.2))), B["anchor"]]
+    set_ribbon(B["lap"], lap_c, 0.048, [(0, -1, 0)] * 6)
+    for k, b in enumerate(B["bands"]):
+        s = 0.05 + k * 0.11 + payout
+        p, t = path_point(pts, s)
+        b.location = p; b.rotation_euler = t.to_track_quat("Z", "Y").to_euler()
+        b.hide_render = s > sum((bb - aa).length for aa, bb in zip(pts, pts[1:])) - 0.05
+    return pts
+
+
+GR_RW = 0.20                       # webbing roll radius on the giant retractor (local, scale 1)
+
+
+def build_giant_retractor(name="gr", loc=(0, 0, 0), font_path=None, scale=1.0, parent=None):
+    """Cutaway emergency-locking seat-belt retractor, ~1.2 m tall at scale 1. Spool axis along local X.
+    -X end: ratchet gear on the spool, flyweight lever (web-sensitive) inside a fixed toothed lock ring, pawl, and the
+    vehicle-sensitive pendulum below. +X end: spiral rewind spring behind a see-through cover. Webbing leaves the roll
+    straight up at y=-GR_RW. Returns dict of parts; drive it with set_giant_retractor."""
+    G = {}
+    root = G["root"] = empty(name, parent=parent, loc=loc)
+    root.scale = (scale,) * 3
+    wm = webbing_mat()
+    G["glow"] = {}
+    # frame: two side plates + U base
+    for sx in (-1, 1):
+        box(name + "_plate", (0.02, 0.5, 1.05), "steel", bevel=0.01, parent=root, loc=(sx * 0.27, 0.02, -0.2))
+    box(name + "_base", (0.56, 0.02, 1.05), "steel", bevel=0.01, parent=root, loc=(0, 0.27, -0.2))
+    box(name + "_mount", (0.2, 0.04, 0.2), "dark", bevel=0.01, parent=root, loc=(0, 0.29, -0.55))
+    cyl(name + "_bolt", 0.035, 0.06, "steel", along="y", parent=root, loc=(0, 0.31, -0.55))
+    # spool (spins)
+    spin = G["spin"] = empty(name + "_spin", root)
+    cyl(name + "_shaft", 0.035, 0.86, "steel", along="x", parent=spin)
+    cyl(name + "_drum", 0.1, 0.5, "dark", along="x", parent=spin)
+    G["roll"] = cyl(name + "_roll", GR_RW, 0.44, wm, along="x", segs=64, parent=spin)
+    for k in range(10):                                 # wound layers (thin rings on the roll ends)
+        torus(name + "_layer", 0.11 + k * 0.0095, 0.0025, "dark", along="x", parent=spin, loc=(0.222, 0, 0), segs=48, rs=6)
+    for sx in (-1, 1):
+        cyl(name + "_flange", 0.235, 0.012, "steel", along="x", segs=64, parent=spin, loc=(sx * 0.235, 0, 0))
+    # ratchet gear on the spool (-X end, outside the plate)
+    gear = G["gear"] = empty(name + "_gear", spin, (-0.33, 0, 0))
+    cyl(name + "_gdisc", 0.21, 0.04, "steel", along="x", segs=72, parent=gear, bevel=0.004)
+    G["teeth"] = []
+    for i in range(18):
+        a = 2 * math.pi * i / 18
+        G["teeth"].append(box(name + "_tooth", (0.04, 0.035, 0.05), "steel", bevel=0.004, parent=gear,
+                              loc=(0, 0.228 * math.sin(a), 0.228 * math.cos(a)), rot=(-a, 0, 0)))
+    # fixed lock ring with internal teeth (-X, in front of the gear)
+    ring = G["ring"] = empty(name + "_ring", root, (-0.40, 0, 0))
+    G["ring_m"] = torus(name + "_lockring", 0.205, 0.016, "dark", along="x", parent=ring, segs=72, rs=10)
+    for i in range(16):
+        a = 2 * math.pi * i / 16
+        box(name + "_itooth", (0.028, 0.02, 0.03), "dark", parent=ring, loc=(0, 0.18 * math.sin(a), 0.18 * math.cos(a)), rot=(-a, 0, 0))
+    for a in (40, 140, 220, 320):
+        box(name + "_rspoke", (0.012, 0.03, 0.08), "dark", parent=ring, loc=(0.03, 0.235 * math.sin(R(a)), 0.235 * math.cos(R(a))), rot=(-R(a), 0, 0))
+    # flyweight lever, on the spool (spins with it), pivot near the hub
+    lev = G["lever"] = empty(name + "_lever", spin, (-0.40, 0.0, 0.06))
+    G["lever_m"] = box(name + "_lever_m", (0.026, 0.12, 0.034), "amber_paint", bevel=0.008, parent=lev, loc=(0, 0.055, 0.0))
+    ball(name + "_weight", 0.03, "amber_paint", parent=lev, loc=(0, 0.11, 0.0))
+    cyl(name + "_lpin", 0.012, 0.04, "steel", along="x", parent=lev)
+    G["glow"]["lever"] = [G["lever_m"], lev.children[1]]
+    cyl(name + "_hubcap", 0.05, 0.03, "steel", along="x", parent=spin, loc=(-0.42, 0, 0))
+    # pawl (pivots about X at the frame, tip under the gear's bottom teeth)
+    pawl = G["pawl"] = empty(name + "_pawl", root, (-0.33, 0.30, -0.33))
+    G["pawl_m"] = box(name + "_pawl_m", (0.035, 0.30, 0.03), "amber_paint", bevel=0.008, parent=pawl, loc=(0, -0.14, 0.0))
+    box(name + "_pawl_tip", (0.035, 0.03, 0.05), "amber_paint", bevel=0.006, parent=pawl, loc=(0, -0.28, 0.02))
+    cyl(name + "_ppin", 0.016, 0.06, "steel", along="x", parent=pawl)
+    box(name + "_pbracket", (0.06, 0.06, 0.12), "dark", parent=root, loc=(-0.31, 0.30, -0.36))
+    G["glow"]["pawl"] = [G["pawl_m"], pawl.children[1]]
+    # pendulum: cap under the pawl, stem down through a cup, heavy ball
+    pend = G["pend"] = empty(name + "_pend", root, (-0.33, 0.12, -0.40))
+    G["pend_cap"] = cyl(name + "_pcap", 0.05, 0.02, "steel", along="z", parent=pend, loc=(0, 0, 0.065))
+    cyl(name + "_pstem", 0.012, 0.3, "steel", parent=pend, loc=(0, 0, -0.08))
+    G["pend_ball"] = ball(name + "_pball", 0.07, "steel", parent=pend, loc=(0, 0, -0.26))
+    torus(name + "_cup", 0.035, 0.01, "dark", parent=root, loc=(-0.33, 0.12, -0.40))
+    box(name + "_cuparm", (0.06, 0.02, 0.02), "dark", parent=root, loc=(-0.30, 0.12, -0.40))
+    G["glow"]["pend"] = [G["pend_cap"], G["pend_ball"]]
+    # spiral rewind spring (+X end) behind a see-through cover
+    pts, nrm = [], []
+    for i in range(240):
+        u = i / 239; a = 2 * math.pi * 5.0 * u; r = 0.045 + 0.15 * u
+        pts.append((0.335, r * math.sin(a), r * math.cos(a))); nrm.append((0, math.sin(a), math.cos(a)))
+    G["spring"] = empty(name + "_springroot", root)
+    G["spring_m"] = ribbon(name + "_spring", pts, 0.035, nrm, "steel", parent=G["spring"], thick=0.004)
+    cyl(name + "_cover", 0.215, 0.07, "xray_dim", along="x", segs=64, parent=root, loc=(0.34, 0, 0))
+    torus(name + "_covring", 0.215, 0.006, "amber_soft", along="x", parent=root, loc=(0.375, 0, 0))
+    G["glow"]["spring"] = [G["spring_m"]]
+    G["glow"]["gear"] = list(G["teeth"]) + [gear.children[0]]
+    # webbing leaving the roll straight up
+    G["web"] = ribbon(name + "_web", [(0.0, -GR_RW - 0.004, 0.0), (0.0, -GR_RW - 0.004, 0.85)], 0.44, (0, -1, 0), wm, parent=root)
+    box(name + "_slot", (0.5, 0.06, 0.04), "dark", bevel=0.01, parent=root, loc=(0, -GR_RW, 0.85))
+    G["glow"]["web"] = [G["web"], G["roll"]]
+    G["marks"] = [box(name + "_mark", (0.445, 0.004, 0.035), "amber_soft", parent=root) for _ in range(4)]
+    G["base_mat"] = {o.name: o.material_slots[0].material for L in G["glow"].values() for o in L}
+    return G
+
+
+def set_giant_retractor(G, spin=0.0, lever=0.0, pend=0.0, glow=(), marks=True):
+    """spin: spool angle (deg, positive pays webbing out); lever 0..1 flung out; pend: pendulum swing (deg).
+    The pawl rides on the pendulum cap (lifts into the gear teeth as the pendulum swings)."""
+    G["spin"].rotation_euler = (R(-spin), 0, 0)
+    G["lever"].rotation_euler = (R(-70 * lever), 0, 0)
+    G["pend"].rotation_euler = (R(pend), 0, 0)
+    G["pawl"].rotation_euler = (R(-min(14.0, abs(pend) * 0.75)), 0, 0)
+    for k, L in G["glow"].items():
+        for o in L:
+            hi = mat("amber_paint") if k == "web" else mat("amber_glow")
+            o.material_slots[0].material = hi if k in glow else G["base_mat"][o.name]
+    out = GR_RW * R(spin)
+    for i, m in enumerate(G["marks"]):
+        z = ((i * 0.22 + out) % 0.88) - 0.02
+        m.location = (0.0, -GR_RW - 0.008, z)
+        m.hide_render = not marks or z < 0.03 or z > 0.8
