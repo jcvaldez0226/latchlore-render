@@ -4295,3 +4295,389 @@ def set_mesh_wave(P, t, s, amp=0.22, lam=1.0, length=1.8, x=0.0, z=0.0):
         zz = z + amp * env * math.sin(2 * math.pi * (u / lam) - t * 0.0)
         pts.append((x, y, zz))
     set_ribbon(P["wave"], pts, 0.05, (1, 0, 0))
+
+# ---------------------------------------------------------------- basement laundry room + water heater + T&P valve (017)
+
+LR_LOC = (280.0, 0.0, 0.0)          # basement laundry room set origin; back wall at local y = 1.0
+LR_WH = (0.0, 0.5, 0.0)             # water heater base centre (local)
+LR_WH_R, LR_WH_H = 0.28, 1.5        # water heater jacket radius / height
+LR_TP_Z = 1.32                      # T&P valve height (local)
+WH_LOC = (-1.35, 1.0, 0.0)          # giant cutaway water heater (world, Latch Lab)
+WH_R, WH_H = 0.62, 2.25             # giant tank jacket radius / top height
+TP_LOC = (1.45, 0.9, 0.0)           # giant T&P valve teaching model base (world, Latch Lab)
+TP_SEAT = 1.02                      # valve seat height (model local z)
+MH_LOC = (0.2, 1.7, 0.0)            # miniature house on a plinth (world, Latch Lab) for the "rocket" shot
+MH_PLINTH = 0.42
+MH_V0, MH_A = 0.35, 0.4             # model tank launch speed / acceleration (m/s, m/s2)
+
+
+def var_mat(kind, color="#7FC0DC", emit=0.0, transmission=0.0, rough=0.2, alpha=1.0):
+    """Material whose colour / emission is changed per frame (set_var_mat). Not shared through the cache."""
+    m, nt, b = _mat("LL_" + kind)
+    b.inputs["Base Color"].default_value = lin(color); b.inputs["Emission Color"].default_value = lin(color)
+    b.inputs["Emission Strength"].default_value = emit; b.inputs["Roughness"].default_value = rough
+    try:
+        b.inputs["Transmission Weight"].default_value = transmission; b.inputs["IOR"].default_value = 1.33
+    except Exception:
+        pass
+    if alpha < 1.0:
+        b.inputs["Alpha"].default_value = alpha
+        try:
+            m.blend_method = "BLEND"
+        except Exception:
+            pass
+    return m
+
+
+def set_var_mat(m, color, emit=None):
+    b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    c = lin(color) if isinstance(color, str) else tuple(color) + ((1.0,) if len(color) == 3 else ())
+    b.inputs["Base Color"].default_value = c; b.inputs["Emission Color"].default_value = c
+    if emit is not None:
+        b.inputs["Emission Strength"].default_value = emit
+
+
+def mix_hex(a, b_, u):
+    ca, cb = lin(a), lin(b_)
+    u = max(0.0, min(1.0, u))
+    return tuple(ca[i] + (cb[i] - ca[i]) * u for i in range(3))
+
+
+def build_tp_valve_small(name, parent, loc):
+    """Small brass T&P valve on the side of a water heater (+X side), outlet pointing down, lever on top. ~0.1 m."""
+    brass = _flatmat("brass", "#B8893A", 0.3, metal=1.0)
+    r = empty(name, parent, loc)
+    cyl(name + "_nip", 0.016, 0.05, brass, along="x", parent=r, loc=(0.025, 0, 0))
+    cyl(name + "_hex", 0.026, 0.02, brass, segs=6, along="x", parent=r, loc=(0.055, 0, 0))
+    cyl(name + "_body", 0.03, 0.075, brass, parent=r, loc=(0.085, 0, 0.0), bevel=0.004)
+    cyl(name + "_bonnet", 0.022, 0.06, brass, parent=r, loc=(0.085, 0, 0.065))
+    cyl(name + "_cap", 0.026, 0.012, brass, parent=r, loc=(0.085, 0, 0.1))
+    piv = empty(name + "_lever_piv", r, (0.085, 0, 0.11))
+    box(name + "_lever", (0.008, 0.075, 0.006), "dark", parent=piv, loc=(0, -0.035, 0.004))
+    cyl(name + "_out", 0.018, 0.04, brass, parent=r, loc=(0.085, 0, -0.055))
+    box(name + "_tag", (0.03, 0.002, 0.022), _flatmat("tp_tag", "#E9E4D4", 0.6), parent=r, loc=(0.085, -0.031, 0.01))
+    return r
+
+
+def build_laundry_room(font_path=None, loc=LR_LOC):
+    """Finished US basement laundry room, viewer at -Y. Painted block back wall (y=1.0) with a small hopper window,
+    electric water heater in a drain pan (T&P valve on its right side, copper discharge pipe down to 0.12 m over the
+    pan), front-load washer + dryer, shelf, utility sink, laundry basket, floor drain. Returns dict of parts/points."""
+    L = {}
+    root = L["root"] = empty("laundry", loc=loc)
+    o = Vector(loc)
+    paint = _flatmat("lr_paint", "#C9D3DA", 0.85, bump=(9, 0.1))
+    mortar = _flatmat("lr_mortar", "#B3BDC5", 0.9)
+    floor = _flatmat("lr_floor", "#6B7178", 0.55, bump=(4, 0.12))
+    copper = _flatmat("copper", "#B87333", 0.28, metal=1.0)
+    jacket = _flatmat("wh_jacket", "#E6E9EC", 0.32, coat=0.5)
+    applw = _flatmat("lr_appl", "#EEF0F2", 0.3, coat=0.6)
+    wood = _flatmat("lr_wood", "#B78B5C", 0.65, bump=(25, 0.08))
+    box("lr_floor", (8, 8, 0.1), floor, parent=root, loc=(0, -2.0, -0.05))
+    box("lr_wall", (8, 0.2, 2.5), paint, parent=root, loc=(0, 1.1, 1.25))
+    for k in range(13):
+        box("lr_mc", (8, 0.004, 0.008), mortar, parent=root, loc=(0, 0.999, 0.2 * k))
+    for k in range(-10, 11):
+        for rr in range(12):
+            box("lr_mv", (0.008, 0.004, 0.2), mortar, parent=root, loc=(0.4 * k + (0.2 if rr % 2 else 0), 0.999, 0.1 + 0.2 * rr))
+    box("lr_side", (0.2, 8, 2.5), paint, parent=root, loc=(-1.3, -2.0, 1.25))
+    box("lr_ceil", (8, 8, 0.05), _flatmat("lr_ceil", "#E8ECEF", 0.9), parent=root, loc=(0, -2.0, 2.45))
+    box("lr_base", (8, 0.03, 0.1), _flatmat("lr_baseb", "#F0F3F7", 0.5), parent=root, loc=(0, 0.985, 0.05))
+    # hopper window high on the wall with daylight
+    box("lr_win_frame", (0.9, 0.06, 0.42), "white", parent=root, loc=(-0.5, 0.99, 2.1))
+    box("lr_win_glass", (0.8, 0.02, 0.32), glow_mat("lr_daylight", "#DCEBFA", 2.5), parent=root, loc=(-0.5, 0.97, 2.1))
+    box("lr_win_mull", (0.02, 0.03, 0.32), "white", parent=root, loc=(-0.5, 0.96, 2.1))
+    area("lr_sun", o + Vector((-0.5, 0.8, 2.1)), o + Vector((0.2, -0.5, 0.6)), 0.8, 60, (0.85, 0.92, 1.0))
+    # water heater
+    wx, wy = LR_WH[0], LR_WH[1]
+    cyl("lr_pan", 0.36, 0.05, _flatmat("lr_pan", "#AEB3B9", 0.35, metal=0.7), parent=root, loc=(wx, wy, 0.025))
+    cyl("lr_pan_in", 0.34, 0.01, _flatmat("lr_pan_in", "#8E949B", 0.4, metal=0.7), parent=root, loc=(wx, wy, 0.048))
+    cyl("lr_wh", LR_WH_R, LR_WH_H - 0.1, jacket, parent=root, loc=(wx, wy, 0.1 + (LR_WH_H - 0.1) / 2), bevel=0.02)
+    cyl("lr_wh_top", LR_WH_R - 0.005, 0.03, jacket, r2=LR_WH_R - 0.06, parent=root, loc=(wx, wy, LR_WH_H + 0.015))
+    cyl("lr_wh_base", LR_WH_R + 0.005, 0.06, _flatmat("wh_base", "#9AA0A7", 0.4, metal=0.6), parent=root, loc=(wx, wy, 0.08))
+    for k, z in enumerate((0.45, 1.1)):                    # element access covers
+        box("lr_wh_cover%d" % k, (0.14, 0.012, 0.2), _flatmat("wh_cover", "#D9DDE1", 0.4), bevel=0.004, parent=root, loc=(wx - 0.08, wy - LR_WH_R + 0.012, z), rot=(0, 0, R(-16)))
+    box("lr_wh_label", (0.13, 0.004, 0.17), _flatmat("wh_label", "#F2E6C9", 0.6), parent=root, loc=(wx + 0.09, wy - LR_WH_R + 0.03, 0.85), rot=(0, 0, R(18)))
+    for dx, c in ((-0.09, "#2F6FD6"), (0.09, "#D64A2F")):  # cold / hot lines with coloured bands
+        cyl("lr_wh_pipe", 0.014, 0.95, copper, parent=root, loc=(wx + dx, wy, LR_WH_H + 0.5))
+        cyl("lr_wh_band", 0.017, 0.03, _flatmat("band" + c, c, 0.5), parent=root, loc=(wx + dx, wy, LR_WH_H + 0.18))
+    cyl("lr_conduit", 0.012, 0.9, "steel", parent=root, loc=(wx - 0.02, wy + 0.18, LR_WH_H + 0.45))
+    tv = Vector((wx + LR_WH_R - 0.01, wy, LR_TP_Z))
+    L["valve"] = build_tp_valve_small("lr_tp", root, tuple(tv))
+    L["valve_pt"] = o + tv + Vector((0.085, 0, 0))
+    px = tv.x + 0.085
+    L["pipe_top"] = o + Vector((px, wy, LR_TP_Z - 0.08))
+    L["pipe_end"] = o + Vector((px, wy, 0.12))
+    cyl("lr_dpipe", 0.014, LR_TP_Z - 0.075 - 0.12, copper, parent=root, loc=(px, wy, (LR_TP_Z - 0.075 + 0.12) / 2))
+    for z in (0.4, 0.9):
+        box("lr_strap", (0.02, 0.04, 0.012), "steel", parent=root, loc=(px - 0.012, wy, z))
+    L["stream"] = cyl("lr_stream", 0.012, 0.1, var_mat("lr_hotwater", "#CFEAF5", emit=0.8, rough=0.1, alpha=0.7), parent=root, loc=(px, wy, 0.085))
+    L["splash"] = ball("lr_splash", 0.05, steam_mat(), scale=(1.6, 1.6, 0.5), parent=root, loc=(px, wy, 0.06))
+    L["steam"] = [ball("lr_steam%d" % k, 0.04 + 0.02 * k, steam_mat(), parent=root, loc=(px, wy, 0.15)) for k in range(4)]
+    L["drip"] = ball("lr_drip", 0.008, water_mat(), scale=(1, 1, 1.4), parent=root, loc=(px, wy, 0.1))
+    L["cap"] = cyl("lr_cap", 0.019, 0.04, _flatmat("cap_red", "#C8322A", 0.35, coat=0.6), parent=root, loc=(px, wy, 0.13))
+    # floor drain
+    cyl("lr_drain", 0.07, 0.006, "dark", parent=root, loc=(0.55, 0.1, 0.003))
+    for k in range(5):
+        box("lr_grate", (0.1, 0.008, 0.008), "steel", parent=root, loc=(0.55, 0.1 - 0.04 + 0.02 * k, 0.007))
+    # washer + dryer (front loaders, no brand)
+    for k, x in enumerate((1.2, 1.93)):
+        box("lr_appl%d" % k, (0.68, 0.7, 0.9), applw, bevel=0.02, parent=root, loc=(x, 0.55, 0.45))
+        box("lr_ctrl%d" % k, (0.66, 0.02, 0.1), _flatmat("lr_ctrl", "#2A2E35", 0.3, coat=0.5), parent=root, loc=(x, 0.19, 0.82))
+        cyl("lr_knob%d" % k, 0.03, 0.03, "steel", along="y", parent=root, loc=(x + 0.2, 0.175, 0.82))
+        torus("lr_ring%d" % k, 0.2, 0.025, "steel", along="y", parent=root, loc=(x, 0.19, 0.42))
+        cyl("lr_door%d" % k, 0.19, 0.02, "glass_dark", along="y", parent=root, loc=(x, 0.195, 0.42))
+    box("lr_shelf", (1.6, 0.3, 0.03), wood, parent=root, loc=(1.55, 0.85, 1.6))
+    for k, (x, c, h) in enumerate([(1.0, "#3A86C8", 0.26), (1.25, "#F0F3F7", 0.2), (1.85, "#E0A030", 0.24), (2.1, "#3FA66B", 0.22)]):
+        box("lr_jug%d" % k, (0.14, 0.12, h), _flatmat("lr_jug%d" % k, c, 0.4, coat=0.4), bevel=0.02, parent=root, loc=(x, 0.85, 1.615 + h / 2))
+    cyl("lr_basket", 0.24, 0.32, _flatmat("lr_basket", "#5D7FA8", 0.6), r2=0.2, parent=root, loc=(1.6, -0.3, 0.16))
+    for k in range(3):
+        ball("lr_cloth%d" % k, 0.09, _flatmat("lr_cloth%d" % k, ("#E9E1D2", "#7C8FA6", "#B04A3E")[k], 0.95, bump=(60, 0.2)), scale=(1.3, 1, 0.6), parent=root, loc=(1.55 + 0.07 * k, -0.3 + 0.04 * (k - 1), 0.31))
+    box("lr_light", (0.5, 0.5, 0.03), glow_mat("lr_lamp", "#FFF4E0", 3.0), parent=root, loc=(0.4, -0.3, 2.42))
+    return L
+
+
+def set_laundry(L, t, flow=0.0, drip=False, cap=False, t0=0.0):
+    """flow 0..1 hot water out of the discharge pipe (steam above the pan); drip = slow drops; cap = red cap on."""
+    e = L["pipe_end"]; base = L["root"].location
+    L["stream"].hide_render = flow <= 0.01
+    L["splash"].hide_render = flow <= 0.01
+    if flow > 0.01:
+        L["stream"].scale = (1.0, 1.0, max(flow, 0.05))
+    for k, s in enumerate(L["steam"]):
+        s.hide_render = flow <= 0.01
+        u = ((t - t0) * 0.35 + k / 4) % 1.0
+        s.location = (e.x - base.x + 0.05 * math.sin(k * 2.1 + t), e.y - base.y + 0.03 * k - 0.05, 0.08 + 0.45 * u)
+        s.scale = (0.6 + 1.6 * u,) * 3
+    L["drip"].hide_render = not drip
+    if drip:
+        u = ((t - t0) / 0.9) % 1.0
+        z = 0.105 if u < 0.6 else 0.105 - 0.5 * 9.8 * ((u - 0.6) * 0.9) ** 2
+        L["drip"].location = (e.x - base.x, e.y - base.y, max(z, 0.05))
+    L["cap"].hide_render = not cap
+
+
+def build_giant_water_heater(font_path=None, loc=WH_LOC):
+    """Latch Lab cutaway of a tank water heater (front quarter removed, toward -Y): white jacket, foam, steel tank,
+    hot water (colour per frame), two electric elements, dip tube, cold/hot pipes, thermostat box. Next to it a big
+    thermometer (column per frame) and inward pressure arrows. Crack lines + steam cloud for the rupture beat."""
+    G = {}
+    root = G["root"] = empty("giant_wh", loc=loc)
+    o = Vector(loc)
+    a0, sw = -40.0, 260.0
+    R0, H = WH_R, WH_H
+    jacket = _flatmat("gwh_jacket", "#E6E9EC", 0.3, coat=0.5)
+    foam = _flatmat("gwh_foam", "#E3B84F", 0.9, bump=(80, 0.3))
+    tank = _flatmat("gwh_tank", "#3A4A63", 0.35, metal=0.6)
+    copper = _flatmat("copper", "#B87333", 0.28, metal=1.0)
+    lathe("gwh_jacket", [(R0 - 0.015, 0.06), (R0, 0.06), (R0, H), (R0 - 0.015, H)], jacket, a0=a0, sweep=sw, parent=root)
+    lathe("gwh_foam", [(R0 - 0.09, 0.06), (R0 - 0.015, 0.06), (R0 - 0.015, H), (R0 - 0.09, H)], foam, a0=a0, sweep=sw, parent=root)
+    lathe("gwh_tank", [(R0 - 0.12, 0.14), (R0 - 0.09, 0.14), (R0 - 0.09, H - 0.08), (R0 - 0.12, H - 0.08)], tank, a0=a0, sweep=sw, parent=root)
+    lathe("gwh_tank_b", [(0.0, 0.14), (R0 - 0.12, 0.14), (R0 - 0.12, 0.17), (0.0, 0.17)], tank, a0=a0, sweep=sw, parent=root)
+    lathe("gwh_tank_t", [(0.0, H - 0.11), (R0 - 0.12, H - 0.11), (R0 - 0.12, H - 0.08), (0.0, H - 0.08)], tank, a0=a0, sweep=sw, parent=root)
+    lathe("gwh_lid", [(0.0, H), (R0, H), (R0 - 0.02, H + 0.03), (0.0, H + 0.03)], jacket, a0=a0, sweep=sw, parent=root)
+    lathe("gwh_foam_top", [(0.0, H - 0.08), (R0 - 0.09, H - 0.08), (R0 - 0.09, H), (0.0, H)], foam, a0=a0, sweep=sw, parent=root)
+    cyl("gwh_base", R0 + 0.01, 0.06, _flatmat("wh_base", "#9AA0A7", 0.4, metal=0.6), parent=root, loc=(0, 0, 0.03))
+    G["water_mat"] = var_mat("gwh_water", "#3F8FC8", emit=0.35, transmission=0.0, rough=0.12)
+    G["water"] = lathe("gwh_water", [(0.0, 0.175), (R0 - 0.125, 0.175), (R0 - 0.125, H - 0.115), (0.0, H - 0.115)],
+                       G["water_mat"], a0=a0 + 0.5, sweep=sw - 1.0, parent=root)
+    G["el_mat"] = var_mat("gwh_el", "#5A2A10", emit=0.0, rough=0.4)
+    G["elements"] = []
+    ca = R(a0 + sw - 0.5); nrm = Vector((-math.sin(ca), math.cos(ca), 0)) * 0.012
+    for k, z in enumerate((0.55, 1.55)):                    # U-shaped elements, half out of the cut face (so they read)
+        piv = empty("gwh_el%d" % k, root, (math.cos(ca) * (R0 - 0.1) + nrm.x, math.sin(ca) * (R0 - 0.1) + nrm.y, z), (0, 0, a0 + sw - 0.5 + 180))
+        for dz in (-0.035, 0.035):
+            cyl("gwh_el_rod", 0.014, 0.42, G["el_mat"], along="x", parent=piv, loc=(0.21, 0, dz))
+        torus("gwh_el_u", 0.035, 0.014, G["el_mat"], along="y", parent=piv, loc=(0.42, 0, 0))
+        cyl("gwh_el_head", 0.05, 0.05, "steel", along="x", segs=6, parent=piv, loc=(-0.02, 0, 0))
+        G["elements"].append(piv)
+    cyl("gwh_dip", 0.025, H - 0.45, _flatmat("gwh_dip", "#DADDE0", 0.5), parent=root, loc=(-0.18, 0.12, (H + 0.25) / 2))
+    for dx, c in ((-0.18, "#2F6FD6"), (0.18, "#D64A2F")):
+        cyl("gwh_pipe", 0.03, 0.8, copper, parent=root, loc=(dx, 0.12, H + 0.4))
+        cyl("gwh_band", 0.036, 0.06, _flatmat("band" + c, c, 0.5), parent=root, loc=(dx, 0.12, H + 0.22))
+    box("gwh_thermo", (0.2, 0.05, 0.3), _flatmat("wh_cover", "#D9DDE1", 0.4), bevel=0.01, parent=root, loc=(-0.35, -0.47, 1.1), rot=(0, 0, R(-35)))
+    # thermometer on a stand (left of the tank)
+    th = G["thermo"] = empty("gwh_thermometer", root, (-1.05, -0.35, 0.0))
+    box("th_foot", (0.3, 0.3, 0.04), "dark", bevel=0.01, parent=th, loc=(0, 0, 0.02))
+    box("th_back", (0.22, 0.04, 1.75), "navy", bevel=0.01, parent=th, loc=(0, 0.06, 1.0))
+    glass = _flatmat("th_glass", "#DDE8F0", 0.05, coat=1.0)
+    cyl("th_tube", 0.035, 1.45, var_mat("th_glass_a", "#DDE8F0", rough=0.05, alpha=0.18), parent=th, loc=(0, 0, 1.05))
+    G["bulb_mat"] = var_mat("th_red", "#E0483A", emit=2.0)
+    ball("th_bulb", 0.07, G["bulb_mat"], parent=th, loc=(0, 0, 0.3))
+    G["column"] = cyl("th_col", 0.018, 1.0, G["bulb_mat"], parent=th, loc=(0, 0, 0.35), origin="center")
+    G["column"].data.transform(Matrix.Translation((0, 0, 0.5)))   # origin at the bottom, scale z = height
+    for k in range(11):
+        box("th_tick", (0.06 if k % 2 == 0 else 0.035, 0.006, 0.006), "white_glow", parent=th, loc=(0.06, 0.03, 0.4 + k * 0.13))
+    G["mark212"] = box("th_212", (0.16, 0.008, 0.012), "amber_glow", parent=th, loc=(0.0, 0.0, therm_z(212) ))
+    G["arrows"] = []
+    for k in range(6):                                      # inward pressure arrows around the open quarter
+        a = R(-90 + (k % 3 - 1) * 28); z = 0.55 + (k // 3) * 1.0
+        s_ = (math.cos(a) * (R0 + 0.45), math.sin(a) * (R0 + 0.45), z)
+        e_ = (math.cos(a) * (R0 + 0.06), math.sin(a) * (R0 + 0.06), z)
+        G["arrows"].append(arrow("gwh_p%d" % k, s_, e_, "amber_soft", r=0.012, head=0.07, parent=root))
+    G["cracks"] = []
+    for k, (z, ang) in enumerate(((1.35, 28), (1.5, -35), (1.62, 40), (1.78, -25))):  # zig-zag crack on the jacket (left of the cut)
+        a = R(203 + (k % 2) * 4)
+        G["cracks"].append(box("gwh_crack%d" % k, (0.012, 0.025, 0.2), "amber_glow", parent=root,
+                               loc=(math.cos(a) * (R0 + 0.002), math.sin(a) * (R0 + 0.002), z), rot=(R(ang), 0, a)))
+    G["steam"] = ball("gwh_steam", 1.0, steam_mat(), parent=root, loc=(0.0, -0.2, 1.4))
+    G["steam2"] = ball("gwh_steam2", 1.0, steam_mat(), parent=root, loc=(-0.4, -0.5, 1.0))
+    return G
+
+
+def therm_z(temp_f):
+    """Thermometer column top (local z) for a temperature: 60 F at the bulb, 260 F near the top."""
+    return 0.38 + (max(60.0, min(270.0, temp_f)) - 60.0) / 200.0 * 1.3
+
+
+def heat_color(temp_f):
+    """Water colour by temperature: cool blue -> warm orange -> superheated red-orange."""
+    if temp_f <= 140:
+        return mix_hex("#3F8FC8", "#C88A4A", (temp_f - 70) / 70)
+    return mix_hex("#C88A4A", "#FF5A1E", (temp_f - 140) / 100)
+
+
+def set_giant_water_heater(G, t, temp=120.0, power=0.0, arrows=False, crack=0.0, steam=0.0, steam_t0=0.0):
+    set_var_mat(G["water_mat"], heat_color(temp), 0.25 + 1.4 * max(0.0, (temp - 160) / 90))
+    set_var_mat(G["el_mat"], mix_hex("#3A2A20", "#FF7A1A", power), 6.0 * power)
+    G["column"].scale = (1.0, 1.0, max(0.02, therm_z(temp) - 0.35))
+    for a in G["arrows"]:
+        show(a, arrows)
+        if arrows:
+            k = G["arrows"].index(a)
+            a.scale = (1.0, 1.0, 0.9 + 0.1 * math.sin(t * 6 + k))
+    for k, c in enumerate(G["cracks"]):
+        c.hide_render = crack <= k / len(G["cracks"])
+    for s, f in ((G["steam"], 1.0), (G["steam2"], 0.7)):
+        s.hide_render = steam <= 0.01
+        s.scale = (0.2 + 1.0 * steam * f,) * 3
+
+
+def build_giant_tp_valve(dial_png, loc=TP_LOC):
+    """Latch Lab teaching model of a T&P relief valve on a cut-open section of the tank top (water slab below).
+    Vertical axis: inlet + probe go down into the water, seat at TP_SEAT, disc + stem, spring up to the bonnet,
+    test lever on top, side outlet at TP_SEAT+0.1 toward +X with the discharge pipe down to the floor.
+    Front quarter of the body cut away (toward -Y). PSI gauge on the slab. Returns dict."""
+    V = {}
+    root = V["root"] = empty("giant_tp", loc=loc)
+    brass = _flatmat("brass", "#B8893A", 0.3, metal=1.0)
+    copper = _flatmat("copper", "#B87333", 0.28, metal=1.0)
+    # stand + tank-top slab (steel lid over hot water)
+    box("tp_stand", (1.0, 0.7, 0.3), "navy", bevel=0.02, parent=root, loc=(0, 0, 0.15))
+    V["water_mat"] = var_mat("tp_water", "#3F8FC8", emit=0.35, transmission=0.0, rough=0.12)
+    box("tp_water", (0.96, 0.33, 0.46), V["water_mat"], parent=root, loc=(0, 0.165, 0.53))      # back half: probe stands proud of the cut
+    box("tp_wall_b", (0.98, 0.33, 0.04), _flatmat("gwh_tank", "#3A4A63", 0.35, metal=0.6), parent=root, loc=(0, -0.165, 0.32))
+    box("tp_lid", (1.0, 0.7, 0.05), _flatmat("gwh_tank", "#3A4A63", 0.35, metal=0.6), parent=root, loc=(0, 0, 0.785))
+    box("tp_jacket", (1.0, 0.7, 0.03), _flatmat("gwh_jacket", "#E6E9EC", 0.3, coat=0.5), parent=root, loc=(0, 0, 0.825))
+    # probe into the hottest water
+    V["probe_mat"] = var_mat("tp_probe", "#8C949E", emit=0.0, rough=0.3)
+    V["probe"] = cyl("tp_probe", 0.022, 0.48, V["probe_mat"], parent=root, loc=(0, 0, 0.56))
+    ball("tp_probe_tip", 0.022, V["probe_mat"], parent=root, loc=(0, 0, 0.32))
+    # body: lathe cutaway (opening toward -Y)
+    a0, sw = -45.0, 270.0
+    lathe("tp_inlet", [(0.035, 0.8), (0.07, 0.8), (0.07, TP_SEAT - 0.04), (0.035, TP_SEAT - 0.04)], brass, a0=a0, sweep=sw, parent=root)
+    lathe("tp_body", [(0.06, TP_SEAT - 0.06), (0.17, TP_SEAT - 0.06), (0.17, TP_SEAT + 0.25), (0.11, TP_SEAT + 0.25),
+                      (0.11, TP_SEAT + 0.22), (0.145, TP_SEAT + 0.22), (0.145, TP_SEAT - 0.03), (0.06, TP_SEAT - 0.03)],
+          brass, a0=a0, sweep=sw, parent=root)
+    lathe("tp_bonnet", [(0.07, TP_SEAT + 0.25), (0.11, TP_SEAT + 0.25), (0.11, TP_SEAT + 0.55), (0.0, TP_SEAT + 0.55),
+                        (0.0, TP_SEAT + 0.52), (0.085, TP_SEAT + 0.52), (0.085, TP_SEAT + 0.25)], brass, a0=a0, sweep=sw, parent=root)
+    torus("tp_seat", 0.06, 0.008, "steel", parent=root, loc=(0, 0, TP_SEAT - 0.03))
+    V["disc_root"] = empty("tp_disc_root", root, (0, 0, TP_SEAT))
+    cyl("tp_disc", 0.09, 0.03, "rubber", parent=V["disc_root"], loc=(0, 0, -0.012))
+    cyl("tp_disc_plate", 0.1, 0.012, "steel", parent=V["disc_root"], loc=(0, 0, 0.01))
+    cyl("tp_stem", 0.014, 0.62, "steel", parent=V["disc_root"], loc=(0, 0, 0.31))
+    V["spring_mat"] = var_mat("tp_spring", "#C4C9D1", emit=0.0, rough=0.3)
+    V["spring_root"] = empty("tp_spring_root", root, (0, 0, TP_SEAT + 0.016), (0, -90, 0))   # helix X axis -> world +Z
+    V["spring"] = helix("tp_spring", 0.055, 0.009, 0.0, 0.5, 9, V["spring_mat"], parent=V["spring_root"])
+    lpiv = V["lever"] = empty("tp_lever_piv", root, (0, 0, TP_SEAT + 0.6))
+    box("tp_lever", (0.03, 0.34, 0.025), "dark", bevel=0.006, parent=lpiv, loc=(0, -0.15, 0.0))
+    cyl("tp_lever_pin", 0.014, 0.08, "steel", along="x", parent=lpiv, loc=(0, 0, 0))
+    # outlet + discharge pipe
+    oz = TP_SEAT + 0.1
+    cyl("tp_out", 0.06, 0.18, brass, along="x", parent=root, loc=(0.25, 0, oz))
+    cyl("tp_pipe_h", 0.05, 0.26, copper, along="x", parent=root, loc=(0.46, 0, oz))
+    ball("tp_elbow", 0.05, copper, parent=root, loc=(0.59, 0, oz))
+    cyl("tp_pipe_v", 0.05, oz - 0.16, copper, parent=root, loc=(0.59, 0, (oz + 0.16) / 2))
+    cyl("tp_drain", 0.14, 0.01, "dark", parent=root, loc=(0.59, 0, 0.005))
+    V["path"] = [Vector((0.0, -0.02, TP_SEAT + 0.02)), Vector((0.12, 0, oz)), Vector((0.59, 0, oz)), Vector((0.59, 0, 0.16)), Vector((0.59, 0, 0.02))]
+    V["drops"] = [ball("tp_drop%d" % k, 0.03, var_mat("tp_drop", "#FF8A3A", emit=1.0), parent=root, loc=(0, 0, 0)) for k in range(16)]
+    V["puffs"] = [ball("tp_puff%d" % k, 0.08, steam_mat(), parent=root, loc=(0.59, 0, 0.1)) for k in range(4)]
+    V["gauge"] = build_gauge(dial_png, (loc[0] - 0.33, loc[1] - 0.1, 1.06), value=0.3, scale=1.3)
+    return V
+
+
+
+def _poly_at(pts, u):
+    L_ = [(pts[i + 1] - pts[i]).length for i in range(len(pts) - 1)]; tot = sum(L_); d = u * tot
+    for i, l in enumerate(L_):
+        if d <= l:
+            return pts[i].lerp(pts[i + 1], d / max(l, 1e-6))
+        d -= l
+    return pts[-1]
+
+
+def set_giant_tp_valve(V, t, temp=120.0, psi=60.0, lift=0.0, flow=0.0, spring_hi=False, probe_hi=False, t0=0.0):
+    set_var_mat(V["water_mat"], heat_color(temp), 0.25 + 1.4 * max(0.0, (temp - 160) / 90))
+    V["disc_root"].location = (0, 0, TP_SEAT + 0.07 * lift)
+    V["spring_root"].location = (0, 0, TP_SEAT + 0.016 + 0.07 * lift)
+    V["spring"].scale = ((0.5 - 0.07 * lift) / 0.5, 1.0, 1.0)
+    V["lever"].rotation_euler = (R(-8 * lift), 0, 0)
+    set_var_mat(V["spring_mat"], "#F59E0B" if spring_hi else "#C4C9D1", 3.0 if spring_hi else 0.0)
+    set_var_mat(V["probe_mat"], "#F59E0B" if probe_hi else "#8C949E", 3.0 if probe_hi else 0.0)
+    piv = next(c for c in V["gauge"].children if c.name.startswith("needle_pivot"))
+    piv.rotation_euler = (0, R(-135 + 270 * max(0.0, min(1.0, psi / 160.0))), 0)
+    for k, d in enumerate(V["drops"]):
+        d.hide_render = flow <= 0.01
+        if flow > 0.01:
+            u = ((t - t0) * 0.9 + k / len(V["drops"])) % 1.0
+            d.location = _poly_at(V["path"], u) + Vector((0.0, 0.0, 0.0))
+    for k, p in enumerate(V["puffs"]):
+        p.hide_render = flow <= 0.01
+        u = ((t - t0) * 0.4 + k / 4) % 1.0
+        p.location = (0.59 + 0.12 * math.sin(k * 1.7), -0.05 * k, 0.08 + 0.4 * u)
+        p.scale = (0.6 + 1.8 * u,) * 3
+
+
+def build_mini_house(font_path=None, loc=MH_LOC):
+    """Model house (1:10) on a plinth with a tiny water heater inside, for the 'like a rocket, through a roof' beat."""
+    Hm = {}
+    root = Hm["root"] = empty("mini_house", loc=loc)
+    box("mh_plinth", (1.2, 1.7, MH_PLINTH), "navy", bevel=0.02, parent=root, loc=(0, -0.25, MH_PLINTH / 2))
+    box("mh_trim", (1.22, 1.72, 0.02), "steel", parent=root, loc=(0, -0.25, MH_PLINTH))
+    hz = empty("mh_scale", root, (0, 0, MH_PLINTH + 0.01)); hz.scale = (0.1, 0.1, 0.1)
+    build_house("mh", (0, 0, 0), parent=hz)
+    box("mh_lawn", (1.15, 1.65, 0.005), _flatmat("mh_lawn", "#4E7A3A", 0.9, bump=(60, 0.2)), parent=root, loc=(0, -0.25, MH_PLINTH + 0.005))
+    Hm["tank"] = empty("mh_tank", root, (-0.15, 0.1, MH_PLINTH + 0.03))
+    cyl("mh_tank_body", 0.06, 0.22, _flatmat("wh_jacket", "#E6E9EC", 0.32, coat=0.5), parent=Hm["tank"], loc=(0, 0, 0.11))
+    cyl("mh_tank_top", 0.05, 0.025, "steel", parent=Hm["tank"], loc=(0, 0, 0.23))
+    cyl("mh_tank_band", 0.062, 0.03, "amber_paint", parent=Hm["tank"], loc=(0, 0, 0.16))
+    Hm["trail"] = [ball("mh_trail%d" % k, 0.05, steam_mat(), parent=root, loc=(0, 0, 0)) for k in range(10)]
+    Hm["shards"] = [box("mh_shard%d" % k, (0.06, 0.05, 0.012), _flatmat("roof_3A3F47", "#3A3F47", 0.9), parent=root, loc=(0, 0, 0)) for k in range(8)]
+    return Hm
+
+
+def set_mini_house(Hm, t, t_launch=None):
+    tank = Hm["tank"]; base_z = MH_PLINTH + 0.03
+    roof_z = MH_PLINTH + 0.01 + 0.3 + 0.24
+    if t_launch is None or t < t_launch:
+        tank.location = (-0.15, 0.1, base_z); tank.rotation_euler = (0, 0, 0)
+        for o in Hm["trail"] + Hm["shards"]:
+            o.hide_render = True
+        return
+    dt = t - t_launch
+    z = base_z + MH_V0 * dt + MH_A * dt * dt
+    tank.location = (-0.15 + 0.05 * dt, 0.1, z); tank.rotation_euler = (R(12 * dt), R(20 * dt), 0)
+    for k, s in enumerate(Hm["trail"]):
+        u = k / len(Hm["trail"])
+        tz = base_z + max(0.0, z - 0.12 - base_z) * u
+        s.hide_render = z - base_z < 0.15
+        s.location = (-0.15 + 0.05 * dt * u + 0.02 * math.sin(k * 2.3), 0.1, tz)
+        s.scale = (0.8 + 1.6 * (1 - u) * min(1.0, dt),) * 3
+    t_roof = math.sqrt(max(0.0, (roof_z - base_z) / MH_A + (MH_V0 / (2 * MH_A)) ** 2)) - MH_V0 / (2 * MH_A)
+    for k, sh in enumerate(Hm["shards"]):
+        d = dt - t_roof
+        sh.hide_render = d < 0
+        if d >= 0:
+            a = 2 * math.pi * k / len(Hm["shards"])
+            sh.location = (-0.15 + math.cos(a) * 0.5 * d, 0.1 + math.sin(a) * 0.5 * d, roof_z + 0.8 * d - 2.0 * d * d)
+            sh.rotation_euler = (R(300 * d + k * 40), R(200 * d), R(k * 45))
