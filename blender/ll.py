@@ -3531,3 +3531,308 @@ def set_giant_smoke_alarm(G, t=0.0, xray=True, ions=0.0, ion_smoke=0.0, current=
         s = 1.0 + 1.4 * u
         r.scale = (s, 1, s)
         r.location = tuple(GS_HORN + Vector((0, -0.06 - 0.12 * u, 0)))
+
+# ---------------------------------------------------------------- railroad grade crossing + track circuit (015)
+
+RX_LOC = (200.0, 0.0, 0.0)         # grade crossing set origin; track along X (rails at y=+-0.72), road along Y
+RX_RAIL_Z = 0.17                   # top of rail (local); trains sit RX_RAIL_Z - 0.02 higher than build_locomotive's base
+RX_GATE = (4.3, -4.0)              # right-side signal mast for traffic driving +Y (lane x=+1.75), gate arm points -X
+
+
+def red_mat(on=True):
+    k = "rx_red_on" if on else "rx_red_off"
+    if k in _cache and _cache[k].name in bpy.data.materials:
+        return _cache[k]
+    m, nt, b = _mat("LL_" + k)
+    b.inputs["Base Color"].default_value = lin("#E01A12" if on else "#3A0A08"); b.inputs["Roughness"].default_value = 0.2
+    b.inputs["Coat Weight"].default_value = 1.0
+    if on:
+        b.inputs["Emission Color"].default_value = lin("#FF2A14"); b.inputs["Emission Strength"].default_value = 14
+    _cache[k] = m
+    return m
+
+
+def build_crossing_signal(name, loc, rot_z=0.0, parent=None, font_path=None, arm_len=4.0):
+    """Generic US flashing-light signal with gate (no brand): mast, crossbuck (RAILROAD / CROSSING), two red lamp units
+    facing local -Y, bell, gate mechanism box and a red/white striped gate arm pointing local -X when down.
+    Returns dict: root, gate (pivot empty, rotate with set_crossing_signal), lamps [(on_obj, ...)], arm_lamps, brake."""
+    Sg = {"lamps": [], "arm_lamps": []}
+    root = Sg["root"] = empty(name, parent, loc, (0, 0, rot_z))
+    blk = _flatmat("rx_black", "#0B0C0E", 0.55)
+    wht = _flatmat("rx_white", "#EDEEEA", 0.45)
+    cyl(name + "_base", 0.32, 0.25, "concrete", segs=24, parent=root, loc=(0, 0, 0.12))
+    cyl(name + "_mast", 0.075, 4.6, "steel", segs=20, parent=root, loc=(0, 0, 2.5))
+    cyl(name + "_bell", 0.16, 0.14, blk, r2=0.05, segs=24, parent=root, loc=(0, 0, 4.86))
+    # crossbuck
+    cb = empty(name + "_cb", root, (0, -0.1, 4.25))
+    for k, (ang, word) in enumerate(((45, "RAILROAD"), (-45, "CROSSING"))):
+        bl = empty(name + "_blade", cb, (0, -0.02 * k, 0), (0, ang, 0))
+        box(name + "_bladebox", (1.22, 0.025, 0.23), wht, parent=bl)
+        t = text(name + "_cbt", word, 0.15, blk, font_path, extrude=0.002, parent=bl, loc=(0, -0.016, 0), rot=(R(90), 0, 0))
+    # crossarm + two lamp units facing -Y
+    box(name + "_xarm", (1.25, 0.08, 0.08), "steel", parent=root, loc=(0, -0.12, 3.15))
+    for sx in (-1, 1):
+        u = empty(name + "_lamp", root, (sx * 0.5, -0.2, 3.15))
+        cyl(name + "_back", 0.3, 0.03, blk, segs=40, along="y", parent=u)
+        cyl(name + "_lens_off", 0.15, 0.06, red_mat(False), segs=32, along="y", parent=u, loc=(0, -0.03, 0))
+        on_o = cyl(name + "_lens_on", 0.152, 0.065, red_mat(True), segs=32, along="y", parent=u, loc=(0, -0.035, 0))
+        hood = lathe(name + "_hood", [(0.17, 0.0), (0.185, 0.0), (0.185, 0.22), (0.17, 0.22)], blk, a0=-10, sweep=200, steps=24,
+                     parent=u, loc=(0, -0.05, 0), rot=(R(90), 0, 0))
+        Sg["lamps"].append(on_o)
+    # gate mechanism + arm
+    box(name + "_mech", (0.42, 0.34, 0.75), _flatmat("rx_mech", "#C9CDD2", 0.5, metal=0.3), bevel=0.03, parent=root, loc=(0, -0.26, 1.05))
+    Sg["brake"] = box(name + "_brake", (0.12, 0.02, 0.12), "amber_glow", parent=root, loc=(0.12, -0.44, 1.25))
+    g = Sg["gate"] = empty(name + "_gate", root, (0, -0.48, 1.0))
+    cyl(name + "_hub", 0.1, 0.1, "dark", along="y", parent=g)
+    n = int(arm_len / 0.41)
+    for i in range(n):
+        x = -0.25 - 0.41 * i - 0.2
+        box(name + "_stripe", (0.41, 0.07, 0.11), red_mat(False) if False else (_flatmat("rx_arm_red", "#C21810", 0.4, coat=0.6) if i % 2 == 0 else wht),
+            parent=g, loc=(x, -0.05, 0))
+    for k, x in enumerate((-1.3, -2.6, -arm_len + 0.05) if arm_len > 2.8 else ()):
+        cyl(name + "_alamp_off", 0.05, 0.05, red_mat(False), segs=20, along="y", parent=g, loc=(x, -0.11, 0.08))
+        Sg["arm_lamps"].append(cyl(name + "_alamp_on", 0.052, 0.055, red_mat(True), segs=20, along="y", parent=g, loc=(x, -0.115, 0.08)))
+    if arm_len <= 0:
+        return Sg
+    box(name + "_cw_bar", (0.9, 0.05, 0.06), "dark", parent=g, loc=(0.45, -0.05, 0))
+    box(name + "_cw", (0.3, 0.12, 0.3), "dark", bevel=0.02, parent=g, loc=(0.75, -0.05, 0))
+    return Sg
+
+
+def set_crossing_signal(Sg, t, flash=False, down=0.0, brake=None, phase=0.0):
+    """flash: alternate the two lamps (~45 flashes/min each); down 0..1 (arm up -> horizontal); brake glow on/off."""
+    on = int((t + phase) * 0.8 * 2) % 2  # each lamp ~48 flashes per minute, alternating
+    for k, o in enumerate(Sg["lamps"]):
+        o.hide_render = not (flash and k == on)
+    for k, o in enumerate(Sg["arm_lamps"]):
+        o.hide_render = not (flash and (k == 2 or k == on))
+    Sg["gate"].rotation_euler = (0, R(88 * (1 - max(0.0, min(1.0, down)))), 0)
+    if brake is not None:
+        Sg["brake"].hide_render = not brake
+
+
+def build_bungalow(name, loc, rot_z=0.0, parent=None, font_path=None):
+    """Trackside signal house (relay/battery hut), door open on local -Y: relay shelf and a backup battery rack inside.
+    Returns dict: root, batt_glow (list), relays."""
+    B = {"batt_glow": []}
+    root = B["root"] = empty(name, parent, loc, (0, 0, rot_z))
+    sh = _flatmat("rx_hut", "#AEB3B8", 0.45, metal=0.5, bump=(30, 0.1))
+    w, d, h = 2.4, 1.8, 2.4
+    box(name + "_pad", (w + 0.4, d + 0.4, 0.15), "concrete", parent=root, loc=(0, 0, 0.075))
+    box(name + "_backw", (w, 0.05, h), sh, parent=root, loc=(0, d / 2, 0.15 + h / 2))
+    for sx in (-1, 1):
+        box(name + "_side", (0.05, d, h), sh, parent=root, loc=(sx * w / 2, 0, 0.15 + h / 2))
+        box(name + "_front", (w / 2 - 0.5, 0.05, h), sh, parent=root, loc=(sx * (w / 2 - (w / 2 - 0.5) / 2), -d / 2, 0.15 + h / 2))
+    box(name + "_lintel", (1.0, 0.05, 0.35), sh, parent=root, loc=(0, -d / 2, 0.15 + h - 0.175))
+    box(name + "_roof", (w + 0.3, d + 0.3, 0.08), sh, parent=root, loc=(0, 0, 0.15 + h + 0.04), rot=(R(3), 0, 0))
+    box(name + "_floor", (w, d, 0.04), "plate", parent=root, loc=(0, 0, 0.17))
+    hinge = empty(name + "_hinge", root, (0.5, -d / 2, 0.15))
+    box(name + "_door", (1.0, 0.04, h - 0.35), sh, parent=hinge, loc=(0.0, -0.5, (h - 0.35) / 2), rot=(0, 0, R(90)))
+    area(name + "_lamp", (0, -0.2, 0.15 + h - 0.15), (0, 0.3, 0.8), 0.9, 140, (1.0, 0.95, 0.85))
+    # battery rack (bottom) and relay shelf (top) against the back wall
+    box(name + "_rack", (1.8, 0.45, 0.06), "dark", parent=root, loc=(0, d / 2 - 0.3, 0.55))
+    box(name + "_rack2", (1.8, 0.45, 0.06), "dark", parent=root, loc=(0, d / 2 - 0.3, 1.05))
+    for z in (0.58, 1.08):
+        for i in range(6):
+            x = -0.75 + i * 0.3
+            box(name + "_cell", (0.24, 0.3, 0.32), _flatmat("rx_cell", "#1D232B", 0.5), bevel=0.01, parent=root, loc=(x, d / 2 - 0.3, z + 0.19))
+            for sx in (-1, 1):
+                B["batt_glow"].append(cyl(name + "_term", 0.025, 0.04, "amber_glow", segs=12, parent=root, loc=(x + sx * 0.06, d / 2 - 0.38, z + 0.37)))
+    box(name + "_shelf", (1.8, 0.35, 0.04), "steel", parent=root, loc=(0, d / 2 - 0.25, 1.75))
+    for i in range(7):
+        box(name + "_relay", (0.18, 0.25, 0.3), _flatmat("rx_relay", "#D8DADC", 0.2, coat=1.0), parent=root, loc=(-0.75 + i * 0.25, d / 2 - 0.25, 1.92))
+    return B
+
+
+def build_boxcar(loc, rot_z=0.0, parent=None, paint="#6B2E22"):
+    """Generic freight boxcar, long axis local Y (14 m), trucks on rails x=+-0.72 (local), wheels like the locomotive."""
+    root = empty("boxcar", parent, loc, (0, 0, rot_z))
+    pm = _flatmat("car_" + paint.strip("#"), paint, 0.6, bump=(40, 0.2))
+    box("bc_body", (3.0, 14.0, 3.4), pm, bevel=0.04, parent=root, loc=(0, 0, 2.95))
+    box("bc_frame", (2.9, 14.2, 0.3), "dark", parent=root, loc=(0, 0, 1.1))
+    for sx in (-1, 1):
+        box("bc_door", (0.04, 2.6, 2.8), _flatmat("car_door", "#5A271D", 0.6), parent=root, loc=(sx * 1.52, 0, 2.7))
+        for y in range(-6, 7, 1):
+            box("bc_rib", (0.03, 0.06, 3.3), pm, parent=root, loc=(sx * 1.515, y * 1.0 + 0.5, 2.95))
+    wheels = []
+    for by in (-5.0, 5.0):
+        for sx in (-1, 1):
+            box("bc_side", (0.12, 2.6, 0.25), "dark", parent=root, loc=(sx * 0.95, by, 0.6))
+        for dy in (-0.85, 0.85):
+            for sx in (-1, 1):
+                w = empty("bc_wheel", root, (sx * 0.72, by + dy, 0.45))
+                cyl("bc_w", 0.43, 0.14, "steel", along="x", segs=40, parent=w, bevel=0.01)
+                box("bc_spoke", (0.16, 0.07, 0.6), "dark", parent=w)
+                wheels.append(w)
+            cyl("bc_axle", 0.07, 1.44, "dark", along="x", parent=root, loc=(0, by + dy, 0.45))
+    return root, wheels
+
+
+def build_grade_crossing(font_path=None, loc=RX_LOC):
+    """Rural US highway-rail grade crossing: single track along X, two-lane road along Y, gravel ballast, crossing panels,
+    stop lines, grass, trees; two flashing-light signals with gates (traffic both ways) and a signal bungalow.
+    Rail glow overlays (P['rail_glow']) light the rails cyan for the 'the rails tell it' shots. Returns parts dict."""
+    P = {}
+    root = P["root"] = empty("crossing", loc=loc)
+    M = _road_mats()
+    grass = _flatmat("rx_grass", "#5C6B36", 0.95, bump=(110, 0.5))
+    asph = _flatmat("sb_asph", "#2B2D31", 0.85, bump=(60, 0.2))
+    box("rx_ground", (300, 300, 0.1), grass, parent=root, loc=(0, 0, -0.08))
+    box("rx_road", (7.2, 300, 0.04), asph, parent=root, loc=(0, 0, 0.0))
+    for sx in (-1, 1):
+        box("rx_edge", (0.12, 300, 0.005), M["paint_w"], parent=root, loc=(sx * 3.3, 0, 0.022))
+        box("rx_shoulder", (1.6, 300, 0.03), M["gravel"], parent=root, loc=(sx * 4.4, 0, -0.01))
+        box("rx_stop", (3.3, 0.45, 0.005), M["paint_w"], parent=root, loc=(sx * 1.7, -sx * 6.0, 0.022))
+    for k in range(-40, 41):
+        if abs(k) > 1:
+            box("rx_center", (0.12, 3.0, 0.005), M["paint_y"], parent=root, loc=(0, k * 6.0, 0.022))
+    box("rx_ballast", (300, 3.4, 0.22), M["gravel"], parent=root, loc=(0, 0, 0.0))
+    ties = _flatmat("rx_tie", "#3A3026", 0.9, bump=(40, 0.6))
+    for i in range(-250, 251):
+        x = i * 0.6
+        if abs(x) < 4.2:
+            continue
+        box("rx_tie", (0.22, 2.6, 0.12), ties, parent=root, loc=(x, 0, 0.12))
+    box("rx_panel", (8.4, 2.9, 0.16), "concrete", parent=root, loc=(0, 0, 0.09))
+    P["rails"], P["rail_glow"] = [], []
+    for sy in (-1, 1):
+        P["rails"].append(box("rx_rail", (300, 0.07, 0.15), "steel", bevel=0.01, parent=root, loc=(0, sy * 0.72, RX_RAIL_Z - 0.075)))
+        g = box("rx_rail_glow", (300, 0.075, 0.03), "cyan_glow", parent=root, loc=(0, sy * 0.72, RX_RAIL_Z - 0.01))
+        g.hide_render = True; P["rail_glow"].append(g)
+    P["sig_r"] = build_crossing_signal("sigR", (RX_GATE[0], RX_GATE[1], 0.0), 0.0, root, font_path, arm_len=3.9)
+    P["sig_l"] = build_crossing_signal("sigL", (-RX_GATE[0], -RX_GATE[1], 0.0), 180.0, root, font_path, arm_len=3.9)
+    P["hut"] = build_bungalow("hut", (9.0, -5.2, 0.0), 0.0, root, font_path)
+    for (x, y, h) in [(-14, -12, 7), (-22, -18, 9), (16, -16, 8), (24, -10, 6.5), (-18, 14, 8), (14, 18, 9), (30, 20, 7),
+                      (-30, 22, 8.5), (-40, -30, 9), (38, -28, 8), (8, 40, 9), (-10, 45, 7), (45, 6, 8), (-46, -4, 8)]:
+        build_tree((x, y, 0.0), h=h, parent=root)
+    return P
+
+
+TC_LOC = (0.25, 0.7, 0.0)          # Latch Lab track-circuit model base (world); rails along X at z=TC_Z, y=+-TC_G
+TC_Z, TC_G, TC_L = 1.02, 0.26, 1.35  # rail-top height, half gauge, rail half length
+
+
+def build_track_circuit(font_path=None, loc=TC_LOC):
+    """Giant tabletop track-circuit model for the Latch Lab: two steel rails on ties, a battery at the left end
+    (wired to both rails), a gravity relay at the right end (coil hanging from a bracket, armature that drops),
+    a mini flashing-light signal wired to the relay's back contact, a rolling wheelset, current particles, a rail
+    break and a battery 'power' glow. Use set_track_circuit()."""
+    T = {}
+    o = Vector(loc)
+    root = T["root"] = empty("tc", loc=loc)
+    box("tc_plinth", (3.9, 1.3, TC_Z - 0.2), "navy", bevel=0.03, parent=root, loc=(0, 0, (TC_Z - 0.2) / 2))
+    box("tc_top", (3.95, 1.35, 0.04), "steel", bevel=0.01, parent=root, loc=(0, 0, TC_Z - 0.18))
+    box("tc_ballast", (2 * TC_L + 0.2, 0.9, 0.06), _road_mats()["gravel"], parent=root, loc=(0, 0, TC_Z - 0.13))
+    ties = _flatmat("rx_tie", "#3A3026", 0.9, bump=(40, 0.6))
+    for i in range(-11, 12):
+        box("tc_tie", (0.07, 0.78, 0.04), ties, parent=root, loc=(i * 0.12, 0, TC_Z - 0.08))
+    T["rail"] = {}
+    for sy, k in ((-1, "A"), (1, "B")):
+        T["rail"][k] = box("tc_rail" + k, (2 * TC_L, 0.035, 0.06), "steel", bevel=0.005, parent=root, loc=(0, sy * TC_G, TC_Z - 0.03))
+    # rail break piece on rail A (hidden until used): a dark gap + sparks
+    T["break"] = empty("tc_break", root, (-0.55, -TC_G, TC_Z - 0.03))
+    box("tc_gap", (0.035, 0.04, 0.065), _flatmat("deep_black", "#020203", 0.9), parent=T["break"])
+    for k in range(5):
+        a = k * 1.2
+        box("tc_spark", (0.012, 0.012, 0.05), "amber_glow", parent=T["break"], loc=(0.02 * math.cos(a), 0.03 * math.sin(a) - 0.03, 0.05 + 0.02 * k),
+            rot=(R(20 * k), R(35 * k), 0))
+    # battery (left end)
+    bx = -TC_L - 0.32
+    T["batt"] = empty("tc_batt", root, (bx, 0, TC_Z - 0.16))
+    box("tc_batt_box", (0.32, 0.46, 0.3), "dark", bevel=0.02, parent=T["batt"], loc=(0, 0, 0.15))
+    box("tc_batt_band", (0.325, 0.465, 0.06), "amber_paint", parent=T["batt"], loc=(0, 0, 0.22))
+    T["batt_glow"] = [cyl("tc_term", 0.03, 0.05, "amber_glow", segs=16, parent=T["batt"], loc=(0.0, sy * 0.13, 0.32)) for sy in (-1, 1)]
+    text("tc_plus", "+", 0.09, "white", font_path, extrude=0.003, parent=T["batt"], loc=(0.0, -0.13, 0.36), rot=(0, 0, 0))
+    # relay (right end): bracket, coil hanging down, armature below that is pulled up (energized) or drops
+    rx = TC_L + 0.36
+    T["relay"] = rl = empty("tc_relay", root, (rx, 0, TC_Z - 0.16))
+    box("tc_rbase", (0.4, 0.5, 0.04), "dark", parent=rl, loc=(0, 0, 0.02))
+    box("tc_rpost", (0.05, 0.05, 0.62), "dark", parent=rl, loc=(0.16, 0, 0.33))
+    box("tc_rarm", (0.32, 0.06, 0.04), "dark", parent=rl, loc=(0.02, 0, 0.62))
+    T["coil"] = cyl("tc_coil", 0.075, 0.16, _flatmat("copper", "#B8692E", 0.3, metal=1.0), segs=32, parent=rl, loc=(-0.04, 0, 0.52))
+    T["coil_glow"] = cyl("tc_coil_glow", 0.079, 0.12, "cyan_glow", segs=32, parent=rl, loc=(-0.04, 0, 0.52))
+    cyl("tc_core", 0.03, 0.03, "steel", segs=16, parent=rl, loc=(-0.04, 0, 0.43))
+    T["arm"] = empty("tc_armature", rl, (0.13, 0, 0.41))
+    box("tc_arm_bar", (0.26, 0.09, 0.025), "steel", parent=T["arm"], loc=(-0.14, 0, 0))
+    box("tc_arm_tip", (0.03, 0.05, 0.05), "amber_paint", parent=T["arm"], loc=(-0.27, 0, -0.03))
+    box("tc_front_c", (0.04, 0.04, 0.02), "steel", parent=rl, loc=(-0.15, 0.06, 0.45))
+    box("tc_back_c", (0.06, 0.06, 0.02), "steel", parent=rl, loc=(-0.15, 0, 0.27))
+    box("tc_back_post", (0.03, 0.03, 0.25), "dark", parent=rl, loc=(-0.15, 0, 0.145))
+    # mini flashing-light signal (behind the relay)
+    T["sig"] = build_crossing_signal("tcsig", (rx + 0.05, 0.42, TC_Z - 0.16), 0.0, root, font_path, arm_len=0.0)
+    T["sig"]["root"].scale = (0.22, 0.22, 0.22)
+    # wires: battery -> left rail ends; right rail ends -> coil
+    W_ = _flatmat("rx_wire", "#14161A", 0.5)
+    def wire(name, pts):
+        for a, b in zip(pts[:-1], pts[1:]):
+            beam(name, a, b, 0.008, W_, parent=root)
+    wire("tc_wA", [(bx, -0.13, TC_Z + 0.17), (bx, -TC_G, TC_Z + 0.17), (-TC_L + 0.03, -TC_G, TC_Z + 0.17), (-TC_L + 0.03, -TC_G, TC_Z)])
+    wire("tc_wB", [(bx, 0.13, TC_Z + 0.17), (bx, TC_G, TC_Z + 0.17), (-TC_L + 0.03, TC_G, TC_Z + 0.17), (-TC_L + 0.03, TC_G, TC_Z)])
+    wire("tc_wC", [(TC_L - 0.03, -TC_G, TC_Z), (TC_L - 0.03, -TC_G, TC_Z + 0.36), (rx - 0.04, -TC_G, TC_Z + 0.36), (rx - 0.04, -0.07, TC_Z + 0.36)])
+    wire("tc_wD", [(TC_L - 0.03, TC_G, TC_Z), (TC_L - 0.03, TC_G, TC_Z + 0.36), (rx - 0.04, TC_G, TC_Z + 0.36), (rx - 0.04, 0.07, TC_Z + 0.36)])
+    # wheelset (axle along Y) and a small car body
+    T["ws"] = ws = empty("tc_ws", root, (0, 0, TC_Z + 0.085))
+    cyl("tc_axle", 0.022, 2 * TC_G + 0.1, "steel", along="y", parent=ws)
+    T["axle_glow"] = cyl("tc_axle_glow", 0.026, 2 * TC_G - 0.02, "amber_glow", along="y", parent=ws)
+    T["wheels"] = []
+    for sy in (-1, 1):
+        w = empty("tc_wheel", ws, (0, sy * TC_G, 0))
+        cyl("tc_wheel_t", 0.085, 0.035, "steel", along="y", segs=40, parent=w, bevel=0.004)
+        cyl("tc_flange", 0.1, 0.012, "steel", along="y", segs=40, parent=w, loc=(0, -sy * 0.022, 0))
+        box("tc_wspoke", (0.1, 0.04, 0.02), "dark", parent=w, loc=(0, sy * 0.02, 0))
+        T["wheels"].append(w)
+    box("tc_truck", (0.32, 2 * TC_G + 0.12, 0.05), "dark", parent=ws, loc=(0, 0, 0.11))
+    box("tc_body", (0.42, 2 * TC_G + 0.12, 0.15), "navy", bevel=0.02, parent=ws, loc=(0, 0, 0.21))
+    box("tc_stripe", (0.425, 2 * TC_G + 0.125, 0.03), "amber_paint", parent=ws, loc=(0, 0, 0.17))
+    # current particles
+    T["dots"] = [ball("tc_dot", 0.022, "cyan_glow", parent=root) for _ in range(46)]
+    T["bx"], T["rx"] = bx, rx
+    return T
+
+
+def _tc_path(T, axle_x=None, cut=False):
+    """Current loop (local points). Without a train: battery -> rail A -> relay coil -> rail B -> battery.
+    With the axle at axle_x: battery -> rail A to axle -> across the axle -> rail B back -> battery (relay bypassed)."""
+    bx, rx = T["bx"], T["rx"]
+    z1, z0 = TC_Z + 0.17, TC_Z + 0.005
+    a0 = [(bx, -0.13, z1), (bx, -TC_G, z1), (-TC_L + 0.03, -TC_G, z1), (-TC_L + 0.03, -TC_G, z0)]
+    b0 = [(-TC_L + 0.03, TC_G, z0), (-TC_L + 0.03, TC_G, z1), (bx, TC_G, z1), (bx, 0.13, z1)]
+    if axle_x is not None:
+        return a0 + [(axle_x, -TC_G, z0), (axle_x, TC_G, z0)] + b0
+    zc = TC_Z + 0.36
+    return a0 + [(TC_L - 0.03, -TC_G, z0), (TC_L - 0.03, -TC_G, zc), (rx - 0.04, -TC_G, zc), (rx - 0.04, 0, zc),
+                 (rx - 0.04, TC_G, zc), (TC_L - 0.03, TC_G, zc), (TC_L - 0.03, TC_G, z0)] + b0
+
+
+def set_track_circuit(T, t, current=1.0, axle_x=None, ws_x=None, relay_up=1.0, flash=False, batt=True, broken=False,
+                      glow=(), speed=0.5):
+    """current 0..1 shows the moving particles (fraction visible); axle_x: train shunt position (None = clear track);
+    ws_x: wheelset position (None = hidden off the left end); relay_up 1 = armature held up, 0 = dropped;
+    glow: ('axle', 'coil', 'batt')."""
+    pts = [Vector(p) for p in _tc_path(T, axle_x)]
+    segs = [(a, b, (b - a).length) for a, b in zip(pts[:-1], pts[1:])]
+    L = sum(s[2] for s in segs)
+    n = len(T["dots"])
+    for i, d in enumerate(T["dots"]):
+        vis = current > 0 and (i / n) < current
+        d.hide_render = not vis
+        if not vis:
+            continue
+        s = ((i / n) * L + t * speed) % L
+        for a, b, l in segs:
+            if s <= l:
+                p = a.lerp(b, s / max(l, 1e-6)); break
+            s -= l
+        d.location = p
+    show(T["ws"], ws_x is not None)
+    if ws_x is not None:
+        T["ws"].location = (ws_x, 0, TC_Z + 0.085)
+        for w in T["wheels"]:
+            w.rotation_euler = (0, -ws_x / 0.085, 0)
+    T["axle_glow"].hide_render = not ("axle" in glow and ws_x is not None)
+    T["coil_glow"].hide_render = not (relay_up > 0.5 and current > 0 and axle_x is None)
+    T["arm"].rotation_euler = (0, R(-28 * (1 - relay_up)), 0)
+    for g in T["batt_glow"]:
+        g.hide_render = not batt
+    show(T["break"], broken)
+    set_crossing_signal(T["sig"], t, flash=flash, down=1.0)
