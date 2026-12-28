@@ -3836,3 +3836,462 @@ def set_track_circuit(T, t, current=1.0, axle_x=None, ws_x=None, relay_up=1.0, f
         g.hide_render = not batt
     show(T["break"], broken)
     set_crossing_signal(T["sig"], t, flash=flash, down=1.0)
+
+# ---------------------------------------------------------------- office break room + microwave (016)
+
+BR_LOC = (240.0, 0.0, 0.0)         # office break room set origin; back wall at local y = 1.0, counter top BR_Z
+BR_Z = 0.91
+BR_MW = (0.05, 0.64, BR_Z)         # countertop microwave base centre (local)
+MW_W, MW_D, MW_H = 0.52, 0.40, 0.30   # microwave body (scale 1); cavity on the left, control strip on the right
+MW_DW = 0.375                      # door width (hinge on the left edge)
+GM_W, GM_D, GM_H = 1.6, 1.0, 0.95  # giant lab microwave (cutaway), cavity x -0.8..0.3, control section 0.3..0.8
+GM_LOC = (-1.35, 0.95, 0.55)       # giant microwave base centre (world, Latch Lab), on a stand
+MP_LOC = (1.55, 0.85, 1.25)        # giant door-screen panel centre (world, Latch Lab), panel in the local XZ plane
+MP_PW, MP_PH, MP_HOLE = 1.1, 0.9, 0.075   # panel size and hole size
+
+
+def glow_mat(kind, color, strength):
+    if kind in _cache and _cache[kind].name in bpy.data.materials:
+        return _cache[kind]
+    m, nt, b = _mat("LL_" + kind)
+    b.inputs["Base Color"].default_value = lin(color); b.inputs["Emission Color"].default_value = lin(color)
+    b.inputs["Emission Strength"].default_value = strength
+    _cache[kind] = m
+    return m
+
+
+def mesh_door_mat(kind="mw_mesh", density=180.0, r=0.36, metal="#0A0C10"):
+    """Perforated metal door screen: round holes on a square grid in the object's local XZ plane (holes are
+    see-through, the sheet is dark metal). density = holes per metre."""
+    if kind in _cache and _cache[kind].name in bpy.data.materials:
+        return _cache[kind]
+    m, nt, b = _mat("LL_" + kind)
+    b.inputs["Base Color"].default_value = lin(metal); b.inputs["Metallic"].default_value = 0.8
+    b.inputs["Roughness"].default_value = 0.4
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    tc = nt.nodes.new("ShaderNodeTexCoord"); sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs[0])
+
+    def M(op, a, b_=None, v=None):
+        n = nt.nodes.new("ShaderNodeMath"); n.operation = op
+        nt.links.new(a, n.inputs[0])
+        if b_ is not None:
+            nt.links.new(b_, n.inputs[1])
+        elif v is not None:
+            n.inputs[1].default_value = v
+        return n.outputs[0]
+    sq = []
+    for ax in ("X", "Z"):
+        f = M("FRACT", M("MULTIPLY", sep.outputs[ax], v=density))
+        d = M("SUBTRACT", f, v=0.5)
+        sq.append(M("MULTIPLY", d, d))
+    hole = M("LESS_THAN", M("ADD", sq[0], sq[1]), v=r * r)
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent"); tr.inputs["Color"].default_value = (0.82, 0.86, 0.9, 1)
+    mx = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(hole, mx.inputs["Fac"]); nt.links.new(b.outputs["BSDF"], mx.inputs[1]); nt.links.new(tr.outputs["BSDF"], mx.inputs[2])
+    nt.links.new(mx.outputs["Shader"], out.inputs["Surface"])
+    _cache[kind] = m
+    return m
+
+
+def _popcorn(name, parent, center, radius, n, z0, seed=7):
+    import random
+    rnd = random.Random(seed)
+    pc = _flatmat("popcorn", "#F4E7C1", 0.7, bump=(120, 0.3))
+    out = []
+    for k in range(n):
+        a = rnd.uniform(0, 2 * math.pi); rr = radius * math.sqrt(rnd.uniform(0, 1))
+        z = z0 + rnd.uniform(0, radius * 0.5) * (1 - rr / radius) + rnd.uniform(0, 0.01)
+        s = rnd.uniform(0.8, 1.25)
+        out.append(ball(name, 0.011 * s, pc, scale=(1.0, 0.85, 0.9), parent=parent,
+                        loc=(center[0] + rr * math.cos(a), center[1] + rr * math.sin(a), z)))
+    return out
+
+
+def build_microwave(name="mw", parent=None, loc=(0, 0, 0), rot_z=0.0):
+    """Generic countertop microwave (no brand), viewer at -Y. Body MW_W x MW_D x MW_H, cavity on the left, control
+    strip on the right, door hinged on the left edge with a see-through perforated screen. Inside: glass turntable,
+    bowl of popcorn, waveguide cover, lamp. Returns dict (root, door pivot, lamp, popcorn, plate...)."""
+    M = {}
+    root = M["root"] = empty(name, parent=parent, loc=loc, rot=(0, 0, rot_z))
+    shell = _flatmat("mw_shell", "#2A2E35", 0.3, metal=0.6, coat=0.4)
+    cavm = _flatmat("mw_cavity", "#C9CDD2", 0.45, metal=0.3)
+    gloss = _flatmat("mw_gloss", "#06080B", 0.08, coat=1.0)
+    W_, D_, H_ = MW_W, MW_D, MW_H
+    fy = -D_ / 2
+    cx0, cx1 = -W_ / 2 + 0.025, -W_ / 2 + 0.025 + 0.33          # cavity x range
+    # outer shell (open front over the cavity)
+    box(name + "_top", (W_, D_, 0.012), shell, bevel=0.004, parent=root, loc=(0, 0, H_ - 0.006))
+    box(name + "_bot", (W_, D_, 0.012), shell, parent=root, loc=(0, 0, 0.012))
+    box(name + "_back", (W_, 0.012, H_), shell, parent=root, loc=(0, D_ / 2 - 0.006, H_ / 2))
+    box(name + "_left", (0.012, D_, H_), shell, bevel=0.003, parent=root, loc=(-W_ / 2 + 0.006, 0, H_ / 2))
+    box(name + "_right", (0.012, D_, H_), shell, bevel=0.003, parent=root, loc=(W_ / 2 - 0.006, 0, H_ / 2))
+    for k in range(4):
+        cyl(name + "_foot", 0.012, 0.012, "rubber", parent=root, loc=((-1) ** k * (W_ / 2 - 0.04), (1 if k < 2 else -1) * (D_ / 2 - 0.05), 0.006))
+    # cavity liner
+    cw, cd, ch = cx1 - cx0, D_ - 0.06, H_ - 0.06
+    ccx = (cx0 + cx1) / 2
+    box(name + "_cfloor", (cw, cd, 0.004), cavm, parent=root, loc=(ccx, 0.01, 0.03))
+    box(name + "_cceil", (cw, cd, 0.004), cavm, parent=root, loc=(ccx, 0.01, H_ - 0.03))
+    box(name + "_cback", (cw, 0.004, ch), cavm, parent=root, loc=(ccx, D_ / 2 - 0.02, H_ / 2))
+    box(name + "_cleft", (0.004, cd, ch), cavm, parent=root, loc=(cx0, 0.01, H_ / 2))
+    box(name + "_cright", (0.004, cd, ch), cavm, parent=root, loc=(cx1, 0.01, H_ / 2))
+    box(name + "_wgcover", (0.002, 0.09, 0.07), _flatmat("mica", "#B9A27A", 0.6), parent=root, loc=(cx1 - 0.003, 0.05, H_ - 0.08))
+    box(name + "_front_frame", (W_, 0.008, 0.02), shell, parent=root, loc=(0, fy + 0.004, 0.02))
+    # control strip
+    box(name + "_panel", (W_ - MW_DW - 0.01, 0.012, H_ - 0.02), gloss, bevel=0.003, parent=root, loc=(W_ / 2 - (W_ - MW_DW) / 2 + 0.005, fy - 0.002, H_ / 2))
+    px = W_ / 2 - (W_ - MW_DW) / 2 + 0.005
+    M["display"] = box(name + "_display", (0.08, 0.004, 0.026), "amber_soft", parent=root, loc=(px, fy - 0.009, H_ - 0.05))
+    for r_ in range(4):
+        for c_ in range(3):
+            box(name + "_btn", (0.022, 0.004, 0.014), _flatmat("mw_btn", "#3A404A", 0.5), bevel=0.002, parent=root,
+                loc=(px - 0.028 + c_ * 0.028, fy - 0.009, H_ - 0.1 - r_ * 0.024))
+    box(name + "_start", (0.08, 0.004, 0.02), _flatmat("mw_start", "#1F6B3A", 0.4), bevel=0.003, parent=root, loc=(px, fy - 0.009, 0.05))
+    # turntable + bowl + popcorn
+    M["plate"] = cyl(name + "_plate", 0.13, 0.006, _flatmat("mw_plate", "#DDE6EA", 0.05, coat=1.0), parent=root, loc=(ccx, 0.01, 0.04))
+    bowl = lathe(name + "_bowl", [(0.03, 0.0), (0.075, 0.0), (0.075, 0.003), (0.034, 0.003), (0.033, 0.006), (0.08, 0.06), (0.074, 0.06)],
+                 _flatmat("mw_bowl", "#F0F3F7", 0.25, coat=0.6), parent=root, loc=(ccx, 0.01, 0.043), steps=48)
+    M["bowl"] = bowl
+    M["popcorn"] = _popcorn(name + "_pop", root, (ccx, 0.01), 0.06, 34, 0.075)
+    M["cav_center"] = (ccx, 0.01, H_ / 2)
+    # lamp
+    lamp = bpy.data.lights.new(name + "_lamp", "POINT"); lamp.energy = 6.0; lamp.color = (1.0, 0.86, 0.6); lamp.shadow_soft_size = 0.05
+    M["lamp"] = link(bpy.data.objects.new(name + "_lamp", lamp)); M["lamp"].parent = root; M["lamp"].location = (ccx, 0.0, H_ - 0.06)
+    # door (pivot on the hinge, left front edge)
+    dp = M["door"] = empty(name + "_door", root, (-W_ / 2, fy - 0.004, 0))
+    dw, dh, bd = MW_DW, H_ - 0.012, 0.045
+    box(name + "_d_top", (dw, 0.022, bd), gloss, bevel=0.004, parent=dp, loc=(dw / 2, -0.011, dh - bd / 2 + 0.006))
+    box(name + "_d_bot", (dw, 0.022, bd), gloss, bevel=0.004, parent=dp, loc=(dw / 2, -0.011, bd / 2 + 0.006))
+    box(name + "_d_l", (0.045, 0.022, dh), gloss, bevel=0.004, parent=dp, loc=(0.0225, -0.011, dh / 2 + 0.006))
+    box(name + "_d_r", (0.06, 0.022, dh), gloss, bevel=0.004, parent=dp, loc=(dw - 0.03, -0.011, dh / 2 + 0.006))
+    M["screen"] = box(name + "_d_screen", (dw - 0.1, 0.002, dh - 2 * bd + 0.004), mesh_door_mat("mw_mesh", 300.0, 0.36), parent=dp, loc=(dw / 2 - 0.0075, -0.004, dh / 2 + 0.006))
+    box(name + "_d_glass", (dw - 0.1, 0.002, dh - 2 * bd + 0.004), _flatmat("mw_glass_tint", "#0C1016", 0.02, coat=1.0), parent=dp,
+        loc=(dw / 2 - 0.0075, -0.02, dh / 2 + 0.006)).visible_camera = True
+    M["glass"] = bpy.data.objects[name + "_d_glass"]
+    _glass_alpha(M["glass"])
+    box(name + "_d_handle", (0.018, 0.03, dh * 0.6), _flatmat("mw_handle", "#5A616C", 0.3, metal=0.9), bevel=0.006, parent=dp, loc=(dw - 0.03, -0.035, dh / 2))
+    for z in (0.07, H_ - 0.07):                              # latch hooks into the frame
+        box(name + "_hook", (0.008, 0.03, 0.02), "steel", parent=dp, loc=(dw - 0.025, 0.012, z))
+    return M
+
+
+def _glass_alpha(o, alpha=0.35):
+    """Make a thin pane mostly see-through (tinted glass over the door screen)."""
+    m, nt, b = _mat("LL_" + o.name + "_glass")
+    b.inputs["Base Color"].default_value = lin("#0C1016"); b.inputs["Roughness"].default_value = 0.03
+    b.inputs["Coat Weight"].default_value = 1.0; b.inputs["Alpha"].default_value = alpha
+    o.data.materials.clear(); o.data.materials.append(m)
+
+
+def set_microwave(M, t, door=0.0, on=False, pop=0.0, bent=False):
+    """door: opening angle in degrees; on: lamp + display lit; pop: 0..1 popcorn hop strength; bent: warped door."""
+    M["door"].rotation_euler = (R(2.5) if bent else 0.0, R(-1.5) if bent else 0.0, R(-(door + (3.5 if bent else 0.0))))
+    M["lamp"].data.energy = 14.0 if (on or door > 5) else 0.0
+    M["display"].hide_render = not on
+    M["plate"].rotation_euler = (0, 0, t * 0.6 if on else 0.0)
+    for k, p in enumerate(M["popcorn"]):
+        if "z0" not in p:
+            p["z0"] = p.location.z
+        hop = max(0.0, math.sin(t * 9.0 + k * 2.3)) ** 6 * 0.035 * pop if k % 3 == 0 else 0.0
+        p.location.z = p["z0"] + hop
+
+
+def build_break_room(font_path=None, loc=BR_LOC):
+    """Office break room seen from the front (camera at -Y): counter along X with base and upper cabinets, the
+    microwave on the counter (BR_MW), coffee maker, sink, fridge, water cooler, a bulletin board with blank notes,
+    a small table with two chairs, vinyl tile floor, ceiling light panels. Returns dict (root, mw, ...)."""
+    B = {}
+    root = B["root"] = empty("break_room", loc=loc)
+    wallp = _flatmat("br_wall", "#33445F", 0.8, bump=(25, 0.04))
+    accent = _flatmat("br_accent", "#0E2C57", 0.6)
+    floor = _flatmat("br_floor", "#8A8F96", 0.4, coat=0.3, bump=(8, 0.03))
+    cab = _flatmat("br_cab", "#4A5260", 0.45, coat=0.2)
+    top = _flatmat("br_top", "#CFC8B8", 0.35, coat=0.3, bump=(40, 0.03))
+    white = _flatmat("br_white", "#E8EBEE", 0.35, coat=0.3)
+    box("br_floor", (8, 7, 0.1), floor, parent=root, loc=(0, -2.0, -0.05))
+    for k in range(-10, 11):                                    # tile seams
+        box("br_seam", (0.004, 7, 0.002), _flatmat("br_seam", "#6E737A", 0.6), parent=root, loc=(k * 0.3, -2.0, 0.001))
+        box("br_seam_h", (8, 0.004, 0.002), _flatmat("br_seam", "#6E737A", 0.6), parent=root, loc=(0, 1.0 - 0.3 * (k + 10) * 0.5 * 2 / 2, 0.001))
+    box("br_back", (8, 0.1, 2.8), wallp, parent=root, loc=(0, 1.05, 1.4))
+    box("br_stripe", (8, 0.02, 0.12), accent, parent=root, loc=(0, 0.995, 1.15))
+    box("br_left", (0.1, 7, 2.8), wallp, parent=root, loc=(-3.0, -2.0, 1.4))
+    box("br_ceiling", (8, 7, 0.05), _flatmat("br_ceil", "#D9DCE0", 0.9), parent=root, loc=(0, -2.0, 2.72))
+    for x, y in ((-1.2, 0.2), (1.0, 0.2), (-1.2, -2.0), (1.0, -2.0)):
+        box("br_panel_light", (0.6, 0.6, 0.01), "white_glow", parent=root, loc=(x, y, 2.69))
+    # counter run x -1.8..1.2
+    x0, x1 = -1.8, 1.2
+    w = x1 - x0; cx = (x0 + x1) / 2
+    box("br_base", (w, 0.6, BR_Z - 0.12), cab, bevel=0.01, parent=root, loc=(cx, 0.68, (BR_Z - 0.12) / 2 + 0.08))
+    box("br_toe", (w, 0.55, 0.08), "dark", parent=root, loc=(cx, 0.7, 0.04))
+    box("br_top", (w + 0.02, 0.66, 0.04), top, bevel=0.006, parent=root, loc=(cx, 0.65, BR_Z - 0.02))
+    n = 6
+    for k in range(n):
+        dx = x0 + w * (k + 0.5) / n
+        box("br_door", (w / n - 0.02, 0.02, BR_Z - 0.22), cab, bevel=0.008, parent=root, loc=(dx, 0.37, (BR_Z - 0.22) / 2 + 0.12))
+        box("br_pull", (0.015, 0.02, 0.12), "steel", parent=root, loc=(dx + (0.16 if k % 2 else -0.16), 0.355, BR_Z - 0.2))
+    for ux0, ux1 in ((-1.8, -0.55), (0.55, 1.2)):
+        uw = ux1 - ux0
+        box("br_upper", (uw, 0.34, 0.7), cab, bevel=0.01, parent=root, loc=((ux0 + ux1) / 2, 0.85, 1.95))
+        for k in range(max(1, round(uw / 0.45))):
+            m_ = max(1, round(uw / 0.45))
+            box("br_upull", (0.015, 0.02, 0.1), "steel", parent=root, loc=(ux0 + uw * (k + 0.5) / m_, 0.67, 1.66))
+    box("br_shelf", (1.1, 0.3, 0.03), cab, parent=root, loc=(0.0, 0.85, 1.75))
+    for k, c in enumerate(("#E8EBEE", "#F59E0B", "#3FA7D6", "#E8EBEE")):
+        cyl("br_mug", 0.04, 0.1, _flatmat(f"br_mug{k}", c, 0.35, coat=0.4), parent=root, loc=(-0.3 + k * 0.2, 0.85, 1.815))
+    # sink
+    box("br_sink", (0.55, 0.4, 0.02), "steel", parent=root, loc=(-1.2, 0.62, BR_Z + 0.002))
+    cyl("br_faucet", 0.015, 0.3, "steel", parent=root, loc=(-1.2, 0.88, BR_Z + 0.15))
+    cyl("br_spout", 0.012, 0.18, "steel", along="y", parent=root, loc=(-1.2, 0.8, BR_Z + 0.29))
+    cyl("br_towel", 0.06, 0.26, white, along="x", parent=root, loc=(-0.62, 0.86, BR_Z + 0.09))
+    # coffee maker (generic)
+    cm = (0.78, 0.7, BR_Z)
+    box("br_cm_base", (0.22, 0.26, 0.04), "dark", bevel=0.008, parent=root, loc=(cm[0], cm[1], cm[2] + 0.02))
+    box("br_cm_body", (0.22, 0.12, 0.36), "dark", bevel=0.015, parent=root, loc=(cm[0], cm[1] + 0.07, cm[2] + 0.2))
+    box("br_cm_head", (0.22, 0.26, 0.07), "dark", bevel=0.015, parent=root, loc=(cm[0], cm[1], cm[2] + 0.345))
+    cyl("br_cm_pot", 0.07, 0.15, _flatmat("br_pot", "#1A1410", 0.05, coat=1.0), parent=root, loc=(cm[0], cm[1] - 0.04, cm[2] + 0.115))
+    box("br_cm_led", (0.012, 0.004, 0.008), "amber_glow", parent=root, loc=(cm[0] + 0.07, cm[1] - 0.131, cm[2] + 0.345))
+    # microwave
+    B["mw"] = build_microwave("mw", parent=root, loc=BR_MW)
+    # fridge (white)
+    box("br_fridge", (0.85, 0.75, 1.8), white, bevel=0.02, parent=root, loc=(1.75, 0.62, 0.9))
+    box("br_fridge_gap", (0.85, 0.02, 0.006), "dark", parent=root, loc=(1.75, 0.245, 1.25))
+    for z in (1.5, 0.85):
+        box("br_fridge_h", (0.03, 0.04, 0.3), "steel", parent=root, loc=(1.42, 0.22, z))
+    # water cooler
+    wc = (-2.45, 0.6)
+    box("br_wc", (0.32, 0.32, 0.95), white, bevel=0.02, parent=root, loc=(wc[0], wc[1], 0.475))
+    box("br_wc_tray", (0.2, 0.06, 0.02), "dark", parent=root, loc=(wc[0], wc[1] - 0.18, 0.55))
+    for k, c in enumerate(("#3FA7D6", "#D0453A")):
+        box("br_wc_tap", (0.03, 0.04, 0.03), _flatmat(f"br_tap{k}", c, 0.4), parent=root, loc=(wc[0] - 0.05 + k * 0.1, wc[1] - 0.17, 0.72))
+    jug = _flatmat("br_jug", "#7FC4E8", 0.05, coat=1.0)
+    cyl("br_wc_jug", 0.14, 0.42, jug, parent=root, loc=(wc[0], wc[1], 1.16), bevel=0.04)
+    # bulletin board with blank notes
+    box("br_board", (1.0, 0.03, 0.7), _flatmat("br_cork", "#A07E56", 0.9, bump=(60, 0.2)), parent=root, loc=(-2.93, -0.7, 1.5), rot=(0, 0, R(90)))
+    box("br_board_fr", (1.06, 0.025, 0.76), "dark", parent=root, loc=(-2.945, -0.7, 1.5), rot=(0, 0, R(90)))
+    for k, (dy, dz, c) in enumerate(((-0.3, 0.15, "#F2E27D"), (0.05, 0.2, "#F0F3F7"), (0.3, 0.05, "#9FD3A8"), (-0.15, -0.18, "#F0F3F7"), (0.2, -0.2, "#F5B5A0"))):
+        box("br_note", (0.004, 0.14 if k % 2 else 0.2, 0.17), _flatmat(f"br_note{k}", c, 0.8), parent=root, loc=(-2.91, -0.7 + dy, 1.5 + dz))
+    # table + chairs
+    tb = (-1.4, -1.6)
+    cyl("br_table", 0.45, 0.03, _flatmat("br_tabletop", "#E3DED4", 0.4, coat=0.3), parent=root, loc=(tb[0], tb[1], 0.74))
+    cyl("br_table_post", 0.035, 0.72, "dark", parent=root, loc=(tb[0], tb[1], 0.37))
+    cyl("br_table_foot", 0.25, 0.02, "dark", parent=root, loc=(tb[0], tb[1], 0.01))
+    seat = _flatmat("br_seat", "#0E2C57", 0.55)
+    for k, (dx, rz) in enumerate(((-0.62, 90), (0.62, -90))):
+        ch = empty("br_chair", root, (tb[0] + dx, tb[1], 0), (0, 0, rz))
+        box("br_chair_seat", (0.42, 0.42, 0.04), seat, bevel=0.01, parent=ch, loc=(0, 0, 0.46))
+        box("br_chair_back", (0.42, 0.04, 0.38), seat, bevel=0.01, parent=ch, loc=(0, 0.2, 0.72))
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                cyl("br_chair_leg", 0.012, 0.45, "steel", parent=ch, loc=(sx * 0.18, sy * 0.18, 0.225))
+    # trash can
+    cyl("br_trash", 0.17, 0.6, _flatmat("br_trash", "#2F3540", 0.5), parent=root, loc=(1.55, -0.2, 0.3))
+    return B
+
+
+def bounce_path(p0, d, lo, hi, length, step=0.02):
+    """Polyline of a straight ray reflecting off the walls of an axis-aligned box (lo, hi corners)."""
+    p, d = Vector(p0), Vector(d).normalized()
+    pts, s = [p.copy()], 0.0
+    while s < length:
+        p = p + d * step; s += step
+        for i in range(3):
+            if p[i] < lo[i]:
+                p[i] = 2 * lo[i] - p[i]; d[i] = -d[i]; pts.append(p.copy())
+            elif p[i] > hi[i]:
+                p[i] = 2 * hi[i] - p[i]; d[i] = -d[i]; pts.append(p.copy())
+    pts.append(p.copy())
+    return pts
+
+
+def build_giant_microwave(font_path=None, loc=GM_LOC):
+    """Lab teaching model of a microwave oven (~1.6 m wide), viewer at -Y. Left and top walls are see-through
+    (x-ray) so the cavity shows; the control section (right) has its cover off: magnetron with cooling fins and
+    an antenna into a waveguide that feeds the cavity, two door interlock switches by the latch, and a monitor
+    board with an LED and a fuse. Door hinged on the left with a coarse screen. Wave packets bounce in the cavity.
+    Returns dict."""
+    G = {}
+    root = G["root"] = empty("giant_mw", loc=loc)
+    W_, D_, H_ = GM_W, GM_D, GM_H
+    shell = _flatmat("gm_shell", "#2A2E35", 0.3, metal=0.6, coat=0.4)
+    cavm = _flatmat("gm_cavity", "#AEB4BB", 0.35, metal=0.7)
+    gloss = _flatmat("mw_gloss", "#06080B", 0.08, coat=1.0)
+    xs = -W_ / 2; cxr = 0.3; fy = -D_ / 2
+    # stand
+    box("gm_stand", (W_ + 0.1, D_ + 0.1, 0.05), "steel", bevel=0.01, parent=root, loc=(0, 0, -0.025))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box("gm_leg", (0.06, 0.06, loc[2]), "dark", parent=root, loc=(sx * (W_ / 2 - 0.05), sy * (D_ / 2 - 0.05), -loc[2] / 2 - 0.05))
+    # cavity: solid floor/back/partition; x-ray left wall + top
+    box("gm_floor", (W_, D_, 0.03), shell, parent=root, loc=(0, 0, 0.015))
+    box("gm_cfloor", (cxr - xs, D_ - 0.02, 0.006), cavm, parent=root, loc=((xs + cxr) / 2, 0, 0.033))
+    box("gm_back", (W_, 0.03, H_), cavm, parent=root, loc=(0, D_ / 2 - 0.015, H_ / 2))
+    G["partition"] = box("gm_part", (0.03, D_, H_), cavm, parent=root, loc=(cxr, 0, H_ / 2))
+    box("gm_right", (0.03, D_, H_), shell, parent=root, loc=(W_ / 2 - 0.015, 0, H_ / 2))
+    box("gm_left_x", (0.01, D_, H_), "xray_dim", parent=root, loc=(xs + 0.005, 0, H_ / 2))
+    box("gm_top_x", (W_, D_, 0.01), "xray_dim", parent=root, loc=(0, 0, H_ - 0.005))
+    for e in ((0, fy, H_), (0, -fy, H_)):                     # steel edge rails along the top
+        box("gm_rail", (W_, 0.03, 0.03), "steel", parent=root, loc=e)
+    for sx in (xs, W_ / 2):
+        box("gm_post", (0.03, 0.03, H_), "steel", parent=root, loc=(sx, fy, H_ / 2))
+    G["walls_hi"] = [box("gm_hi_back", (cxr - xs - 0.04, 0.004, H_ - 0.06), "amber_soft", parent=root, loc=((xs + cxr) / 2, D_ / 2 - 0.032, H_ / 2)),
+                     box("gm_hi_part", (0.004, D_ - 0.06, H_ - 0.06), "amber_soft", parent=root, loc=(cxr - 0.017, 0, H_ / 2)),
+                     box("gm_hi_floor", (cxr - xs - 0.04, D_ - 0.06, 0.004), "amber_soft", parent=root, loc=((xs + cxr) / 2, 0, 0.038))]
+    # turntable + bowl + popcorn
+    ccx = (xs + cxr) / 2
+    G["plate"] = cyl("gm_plate", 0.36, 0.015, _flatmat("mw_plate", "#DDE6EA", 0.05, coat=1.0), parent=root, loc=(ccx, 0.0, 0.05))
+    lathe("gm_bowl", [(0.08, 0.0), (0.2, 0.0), (0.2, 0.008), (0.09, 0.008), (0.088, 0.016), (0.22, 0.17), (0.205, 0.17)],
+          _flatmat("mw_bowl", "#F0F3F7", 0.25, coat=0.6), parent=root, loc=(ccx, 0.0, 0.058), steps=60)
+    G["popcorn"] = []
+    import random
+    rnd = random.Random(3)
+    pc = _flatmat("popcorn", "#F4E7C1", 0.7, bump=(120, 0.3))
+    for k in range(40):
+        a = rnd.uniform(0, 2 * math.pi); rr = 0.17 * math.sqrt(rnd.uniform(0, 1))
+        G["popcorn"].append(ball("gm_pop", 0.03 * rnd.uniform(0.8, 1.2), pc, scale=(1, 0.85, 0.9), parent=root,
+                                 loc=(ccx + rr * math.cos(a), rr * math.sin(a), 0.2 + rnd.uniform(0, 0.06) * (1 - rr / 0.17))))
+    # control section: magnetron + waveguide
+    mg = G["mag_pos"] = Vector((0.56, 0.18, 0.66))
+    box("gm_mag_body", (0.2, 0.2, 0.2), "steel", bevel=0.01, parent=root, loc=tuple(mg))
+    for k in range(6):
+        box("gm_fin", (0.24, 0.24, 0.006), _flatmat("gm_fin", "#9AA2AD", 0.35, metal=1.0), parent=root, loc=(mg.x, mg.y, mg.z - 0.09 + k * 0.035))
+    for sz in (-1, 1):
+        cyl("gm_magnet", 0.075, 0.04, _flatmat("gm_magnet", "#3B3F46", 0.5, metal=0.4), parent=root, loc=(mg.x, mg.y, mg.z + sz * 0.13))
+    G["mag_glow"] = cyl("gm_mag_core", 0.03, 0.26, "amber_glow", parent=root, loc=(mg.x, mg.y, mg.z))
+    wg = G["wg_pos"] = Vector((0.39, 0.18, 0.78))
+    box("gm_wg", (0.18, 0.16, 0.09), cavm, bevel=0.004, parent=root, loc=tuple(wg))
+    cyl("gm_antenna", 0.018, 0.08, "steel", parent=root, loc=(mg.x - 0.02, mg.y, mg.z + 0.11))
+    box("gm_wg_cover", (0.006, 0.16, 0.12), _flatmat("mica", "#B9A27A", 0.6), parent=root, loc=(cxr - 0.018, 0.18, 0.78))
+    # interlock switches by the latch, monitor board, fuse
+    G["switches"], G["plungers"], G["sw_on"], G["sw_off"] = [], [], [], []
+    swm = _flatmat("gm_switch", "#1A1D22", 0.5)
+    for k, z in enumerate((0.72, 0.24)):
+        p = Vector((cxr + 0.09, fy + 0.13, z))
+        G["switches"].append(box(f"gm_sw{k}", (0.1, 0.07, 0.08), swm, bevel=0.006, parent=root, loc=tuple(p)))
+        G["plungers"].append(cyl(f"gm_plunger{k}", 0.014, 0.06, "steel", along="y", parent=root, loc=(p.x - 0.02, p.y - 0.05, p.z)))
+        G["sw_on"].append(ball(f"gm_sw_on{k}", 0.014, glow_mat("green_glow", "#38E07B", 8), parent=root, loc=(p.x + 0.025, p.y - 0.036, p.z + 0.02)))
+        G["sw_off"].append(ball(f"gm_sw_off{k}", 0.014, glow_mat("red_glow", "#FF3B30", 9), parent=root, loc=(p.x + 0.025, p.y - 0.036, p.z + 0.02)))
+        _curve(f"gm_sw_wire{k}", [(p.x + 0.05, p.y, p.z), (0.62, p.y + 0.1, p.z), (0.62, 0.0, 0.45)], 0.006, "amber_paint", parent=root, kind="BEZIER")
+    G["sw_pos"] = [Vector((cxr + 0.09, fy + 0.13, z)) for z in (0.72, 0.24)]
+    mb = G["mon_pos"] = Vector((0.6, -0.08, 0.36))
+    box("gm_board", (0.22, 0.012, 0.16), _flatmat("gm_pcb", "#155B3A", 0.5), parent=root, loc=tuple(mb), rot=(0, 0, 0))
+    for k in range(4):
+        box("gm_chip", (0.03, 0.012, 0.02), "dark", parent=root, loc=(mb.x - 0.06 + k * 0.035, mb.y - 0.012, mb.z - 0.03))
+    G["mon_on"] = ball("gm_mon_on", 0.016, glow_mat("green_glow", "#38E07B", 8), parent=root, loc=(mb.x + 0.06, mb.y - 0.014, mb.z + 0.04))
+    G["mon_off"] = ball("gm_mon_off", 0.016, glow_mat("red_glow", "#FF3B30", 9), parent=root, loc=(mb.x + 0.06, mb.y - 0.014, mb.z + 0.04))
+    cyl("gm_fuse", 0.016, 0.09, _flatmat("gm_fuse_glass", "#DDE6EA", 0.05, coat=1.0), along="x", parent=root, loc=(mb.x - 0.03, mb.y - 0.02, mb.z + 0.05))
+    G["fuse_wire"] = cyl("gm_fuse_wire", 0.004, 0.08, "amber_glow", along="x", parent=root, loc=(mb.x - 0.03, mb.y - 0.02, mb.z + 0.05))
+    for sx in (-1, 1):
+        cyl("gm_fuse_cap", 0.018, 0.015, "steel", along="x", parent=root, loc=(mb.x - 0.03 + sx * 0.045, mb.y - 0.02, mb.z + 0.05))
+    # control strip cover (front, glossy) only on the lower part so the parts stay visible
+    box("gm_ctrl_low", (W_ / 2 - cxr - 0.03, 0.02, 0.14), gloss, parent=root, loc=((cxr + W_ / 2) / 2, fy + 0.01, 0.07))
+    # door: pivot on the hinge (left front)
+    dp = G["door"] = empty("gm_door", root, (xs, fy - 0.01, 0))
+    dw, dh = cxr - xs + 0.04, H_
+    bd = 0.09
+    for nm, sz, lc in (("t", (dw, 0.04, bd), (dw / 2, -0.02, dh - bd / 2)), ("b", (dw, 0.04, bd), (dw / 2, -0.02, bd / 2)),
+                       ("l", (bd, 0.04, dh), (bd / 2, -0.02, dh / 2)), ("r", (0.12, 0.04, dh), (dw - 0.06, -0.02, dh / 2))):
+        box("gm_d_" + nm, sz, gloss, bevel=0.008, parent=dp, loc=lc)
+    G["door_screen"] = box("gm_d_screen", (dw - bd - 0.12, 0.004, dh - 2 * bd), mesh_door_mat("gm_mesh", 26.0, 0.34), parent=dp,
+                           loc=(bd + (dw - bd - 0.12) / 2, -0.012, dh / 2))
+    G["hooks"] = []
+    for z in (0.72, 0.24):
+        G["hooks"].append(box("gm_hook", (0.025, 0.1, 0.04), "steel", parent=dp, loc=(dw - 0.03, 0.06, z)))
+    # wave packets (cavity)
+    lo = (xs + 0.04, fy + 0.05, 0.06); hi = (cxr - 0.04, -fy - 0.05, H_ - 0.05)
+    G["paths"], G["waves"] = [], []
+    dirs = [(-1.0, 0.35, -0.2), (-1.0, -0.5, -0.45), (-0.8, 0.9, 0.3), (-1.0, -0.2, 0.6), (-0.6, -1.0, -0.15), (-0.9, 0.4, -0.7)]
+    start = (cxr - 0.06, 0.18, 0.78)
+    wmat = glow_mat("wave_glow", "#3FD0FF", 7)
+    for k, d in enumerate(dirs):
+        G["paths"].append([tuple(root.matrix_world @ p) if False else tuple(p) for p in bounce_path(start, d, lo, hi, 12.0)])
+        G["waves"].append([ball(f"gm_wave{k}_{j}", 0.022 - 0.003 * j, wmat, parent=root) for j in range(5)])
+    return G
+
+
+def set_giant_microwave(G, t, power=1.0, door=0.0, waves=1.0, t0=0.0, fail=None, monitor=False, fuse=True, highlight=(),
+                        pop=0.0, speed=1.6):
+    """power: magnetron glow; door: opening angle (deg); waves 0..1 shows the wave packets started at t0;
+    fail: index of a failed switch (red LED); monitor: board LED red; fuse: fuse wire intact; highlight: ('walls',)."""
+    G["door"].rotation_euler = (0, 0, R(-door))
+    closed = door < 2.0
+    G["mag_glow"].hide_render = power < 0.5
+    for k in range(2):
+        out = 0.0 if closed else min(1.0, door / 6.0)
+        p = G["sw_pos"][k]
+        G["plungers"][k].location = (p.x - 0.02, p.y - 0.05 - 0.035 * out, p.z)
+        ok = closed and fail != k
+        G["sw_on"][k].hide_render = not ok
+        G["sw_off"][k].hide_render = ok
+    G["mon_on"].hide_render = monitor
+    G["mon_off"].hide_render = not monitor
+    G["fuse_wire"].hide_render = not fuse
+    for h in G["walls_hi"]:
+        h.hide_render = "walls" not in highlight
+    G["plate"].rotation_euler = (0, 0, t * 0.5 if power > 0.5 else 0.0)
+    for k, p in enumerate(G["popcorn"]):
+        if "z0" not in p:
+            p["z0"] = p.location.z
+        p.location.z = p["z0"] + (max(0.0, math.sin(t * 8.0 + k * 1.7)) ** 6 * 0.08 * pop if k % 3 == 0 else 0.0)
+    for path, group in zip(G["paths"], G["waves"]):
+        for j, b in enumerate(group):
+            s = (t - t0) * speed - j * 0.05
+            vis = waves > 0 and s > 0
+            b.hide_render = not vis
+            if vis:
+                b.location = path_point(path, s % 11.5)[0]
+
+
+def build_mesh_panel(font_path=None, loc=MP_LOC):
+    """Giant section of a microwave door screen for the Latch Lab: a steel sheet with a square grid of holes in the
+    local XZ plane (built from bars), on a floor stand. Inside the oven is +Y, the viewer is at -Y. Also a wave
+    ribbon (set with set_ribbon, normal X, WAVE_N points) and light rays through the holes. Returns dict."""
+    P = {}
+    root = P["root"] = empty("mesh_panel", loc=loc)
+    sheet = _flatmat("mp_sheet", "#30353D", 0.35, metal=0.9)
+    pw, ph, hs = MP_PW, MP_PH, MP_HOLE
+    pitch = hs * 1.6
+    nx, nz = int(pw / pitch), int(ph / pitch)
+    gx, gz = nx * pitch, nz * pitch
+    for i in range(nx + 1):
+        box("mp_vbar", (pitch - hs, 0.02, gz), sheet, parent=root, loc=(-gx / 2 + i * pitch, 0, 0))
+    for j in range(nz + 1):
+        box("mp_hbar", (gx, 0.02, pitch - hs), sheet, parent=root, loc=(0, 0, -gz / 2 + j * pitch))
+    box("mp_frame_t", (gx + 0.1, 0.04, 0.05), "steel", bevel=0.006, parent=root, loc=(0, 0, gz / 2 + 0.04))
+    box("mp_frame_b", (gx + 0.1, 0.04, 0.05), "steel", bevel=0.006, parent=root, loc=(0, 0, -gz / 2 - 0.04))
+    for sx in (-1, 1):
+        box("mp_frame_s", (0.05, 0.04, gz + 0.13), "steel", bevel=0.006, parent=root, loc=(sx * (gx / 2 + 0.04), 0, 0))
+        box("mp_leg", (0.05, 0.05, loc[2] - gz / 2 - 0.06), "dark", parent=root, loc=(sx * (gx / 2 + 0.04), 0, -(loc[2] + gz / 2 + 0.06) / 2))
+        box("mp_foot", (0.06, 0.4, 0.03), "dark", parent=root, loc=(sx * (gx / 2 + 0.04), 0, -loc[2] + 0.015))
+    P["pitch"], P["nx"], P["nz"], P["gx"], P["gz"] = pitch, nx, nz, gx, gz
+    P["hole_hi"] = box("mp_hole_hi", (hs, 0.006, hs), "amber_soft", parent=root, loc=(-gx / 2 + pitch * (nx // 2) + pitch / 2 - pitch / 2 + pitch / 2, -0.012, -gz / 2 + pitch * (nz // 2) + pitch / 2))
+    P["hole_hi"].scale = (1, 1, 1)
+    # wave ribbon
+    n = P["wave_n"] = 90
+    P["wave"] = ribbon("mp_wave", [(0, 0.5 + k * 0.02, 0) for k in range(n)], 0.05, (1, 0, 0), glow_mat("wave_glow", "#3FD0FF", 7), parent=root, thick=0.01)
+    # light rays (through hole centres)
+    P["rays"] = []
+    lm = glow_mat("light_ray", "#FFE9B0", 6)
+    for i, j in ((2, 2), (5, 3), (8, 5), (3, 6), (10, 2), (6, 7), (1, 4), (9, 8)):
+        if i >= nx or j >= nz:
+            continue
+        x = -gx / 2 + pitch * i + pitch / 2; z = -gz / 2 + pitch * j + pitch / 2
+        P["rays"].append(cyl("mp_ray", 0.006, 2.4, lm, along="y", segs=8, parent=root, loc=(x, -0.2, z)))
+    # ruler arrow (one wavelength) is built by the scene with arrow()
+    return P
+
+
+def set_mesh_wave(P, t, s, amp=0.22, lam=1.0, length=1.8, x=0.0, z=0.0):
+    """Wave packet whose front is s metres along its path (starts at y=+length behind the panel, travels -Y, and
+    reflects at the panel y=0). Points past the panel fold back (mirror) so the packet bounces."""
+    n = P["wave_n"]
+    pts = []
+    for k in range(n):
+        u = k / (n - 1) * length                     # distance behind the front
+        d = s - u                                    # distance travelled by this point
+        y = length - d
+        if y < 0.03:
+            y = 0.06 - y if y < 0.03 else y
+        env = math.sin(math.pi * k / (n - 1)) ** 0.6
+        zz = z + amp * env * math.sin(2 * math.pi * (u / lam) - t * 0.0)
+        pts.append((x, y, zz))
+    set_ribbon(P["wave"], pts, 0.05, (1, 0, 0))
