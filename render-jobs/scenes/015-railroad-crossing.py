@@ -88,8 +88,8 @@ def build(ll, sc, ctx):
     tag("shortcut", "SHORTCUT", 0.14, "amber_soft", tc(-0.3, -0.35, 1.42))
     tag("drops", "RELAY DROPS", 0.08, "amber_soft", tc(1.68, -0.32, 1.8))
     tag("powerout", "POWER OUT", 0.07, "amber_soft", tc(-1.45, -0.3, 1.42))
-    tag("broken", "BROKEN RAIL", 0.09, "amber_soft", tc(-0.55, -0.35, 1.22))
-    tag("failsafe", "FAIL-SAFE", 0.11, "amber_soft", tc(1.3, -0.4, 1.12))
+    tag("broken", "BROKEN RAIL", 0.06, "amber_soft", tc(-0.5, -0.1, 1.17))
+    tag("failsafe", "FAIL-SAFE", 0.07, "amber_soft", tc(1.62, -0.2, 1.3))
     cam = bpy.data.cameras.new("cam"); cam.sensor_fit = "VERTICAL"; cam.sensor_height = 36
     st["cam"] = ll.link(bpy.data.objects.new("cam", cam)); sc.camera = st["cam"]
     return st

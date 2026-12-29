@@ -4681,3 +4681,485 @@ def set_mini_house(Hm, t, t_launch=None):
             a = 2 * math.pi * k / len(Hm["shards"])
             sh.location = (-0.15 + math.cos(a) * 0.5 * d, 0.1 + math.sin(a) * 0.5 * d, roof_z + 0.8 * d - 2.0 * d * d)
             sh.rotation_euler = (R(300 * d + k * 40), R(200 * d), R(k * 45))
+
+
+# ---------------------------------------------------------------- escalator (018)
+
+ML_LOC = (320.0, 0.0, 0.0)          # mall atrium set origin; escalators run up toward +Y, lower comb at local y = 0
+ML_RISE = 4.2                       # floor-to-floor rise in the mall (m)
+EM_LOC = (-1.55, 1.25, 0.0)         # Latch Lab escalator teaching model root (world); runs up toward +X
+EM_SCALE = 0.42
+ESC_PITCH = 0.4                     # step pitch along the chain (m)
+
+
+def esc_loop(rise, flat=1.0, ang=30.0, R1=1.0, R2=1.2, ext=0.55, rs=0.36, n=10):
+    """Closed step-chain path in the local YZ plane (y forward/up the escalator). Top run: hidden flat under the
+    lower landing (ext), flat run to the comb at y=0, landing flat, concave arc, incline, convex arc, upper flat,
+    upper comb at y=Yhi, hidden flat (ext), turnaround around the drive sprocket (radius rs), return run 2*rs
+    below, turnaround around the tension sprocket. Returns (pts, flips, info). flips: 0 top run, 1 return run."""
+    a = math.radians(ang)
+    top = [(-ext, 0.0), (0.0, 0.0)]
+    top.append((flat, 0.0))
+    for i in range(1, n + 1):
+        u = a * i / n
+        top.append((flat + R1 * math.sin(u), R1 * (1 - math.cos(u))))
+    y1, z1 = top[-1]
+    dz2, dy2 = R2 * (1 - math.cos(a)), R2 * math.sin(a)
+    dz = rise - z1 - dz2
+    dy = dz / math.tan(a)
+    y2, z2 = y1 + dy, z1 + dz
+    top.append((y2, z2))
+    for i in range(1, n + 1):
+        u = a * (1 - i / n)
+        top.append((y2 + dy2 - R2 * math.sin(u), rise - R2 * (1 - math.cos(u))))
+    ytop = top[-1][0]
+    yhi = ytop + flat
+    top += [(yhi, rise), (yhi + ext, rise)]
+    pts, flips = [], []
+    for p in top:
+        pts.append(p); flips.append(0.0)
+    # upper turnaround (clockwise seen from +X: forward then down and back)
+    cy, cz = yhi + ext, rise - rs
+    for i in range(1, 2 * n + 1):
+        u = math.pi * i / (2 * n)
+        pts.append((cy + rs * math.sin(u), cz + rs * math.cos(u))); flips.append(i / (2 * n))
+    ret = [(y, z - 2 * rs) for y, z in reversed(top)]
+    for p in ret[1:]:
+        pts.append(p); flips.append(1.0)
+    cy, cz = -ext, -rs
+    for i in range(1, 2 * n):
+        u = math.pi * i / (2 * n)
+        pts.append((cy - rs * math.sin(u), cz - rs * math.cos(u))); flips.append(1 - i / (2 * n))
+    info = {"yhi": yhi, "ytop": ytop, "rise": rise, "flat": flat, "ext": ext, "rs": rs, "y_inc0": y1, "y_inc1": y2 + dy2,
+            "top_n": len(top), "ang": ang, "lo_c": (-ext, -rs), "hi_c": (yhi + ext, rise - rs)}
+    return pts, flips, info
+
+
+class _Loop:
+    """Arc-length lookup on a closed polyline with a per-vertex scalar."""
+    def __init__(self, pts, vals):
+        self.P = [Vector((0.0, p[0], p[1])) for p in pts]
+        self.V = list(vals)
+        self.cum = [0.0]
+        for i in range(len(self.P)):
+            self.cum.append(self.cum[-1] + (self.P[(i + 1) % len(self.P)] - self.P[i]).length)
+        self.L = self.cum[-1]
+
+    def at(self, s):
+        import bisect
+        s %= self.L
+        i = min(max(bisect.bisect_right(self.cum, s) - 1, 0), len(self.P) - 1)
+        j = (i + 1) % len(self.P)
+        seg = self.cum[i + 1] - self.cum[i]
+        u = (s - self.cum[i]) / seg if seg else 0.0
+        p = self.P[i].lerp(self.P[j], u)
+        v = self.V[i] + (self.V[j] - self.V[i]) * u
+        tng = (self.P[j] - self.P[i]).normalized() if seg else Vector((0, 1, 0))
+        return p, v, tng
+
+
+def _bm_box(bm, size, center, rx=0.0):
+    m = Matrix.Translation(Vector(center)) @ Matrix.Rotation(rx, 4, "X") @ Matrix.Diagonal(Vector((size[0], size[1], size[2], 1.0)))
+    bmesh.ops.create_cube(bm, size=1, matrix=m)
+
+
+def _step_meshes(width, depth=0.39, riser=0.21, ncleat=None):
+    """One escalator step built once (cleated tread + riser + yellow edge strips), shared by linked copies.
+    Origin = front (nose) edge centre at tread top; tread runs back toward -Y; riser hangs at the back edge."""
+    alu = _flatmat("esc_alu", "#A9AFB7", 0.32, metal=0.9)
+    yelm = _flatmat("esc_yellow", "#F2C230", 0.45, coat=0.3)
+    bm = bmesh.new()
+    _bm_box(bm, (width, depth, 0.03), (0, -depth / 2, -0.03))
+    nc = ncleat or max(8, int(width / 0.045))
+    for k in range(nc):
+        x = -width / 2 + width * (k + 0.5) / nc
+        _bm_box(bm, (width / nc * 0.45, depth - 0.02, 0.012), (x, -depth / 2, -0.008))
+    _bm_box(bm, (width, 0.012, riser), (0, -depth + 0.006, -riser / 2))
+    nr = max(6, nc // 2)
+    for k in range(nr):
+        x = -width / 2 + width * (k + 0.5) / nr
+        _bm_box(bm, (width / nr * 0.4, 0.008, riser - 0.03), (x, -depth - 0.0005, -riser / 2))
+    me_b = bpy.data.meshes.new("esc_step_body"); bm.to_mesh(me_b); bm.free(); me_b.materials.append(alu)
+    bm = bmesh.new()
+    _bm_box(bm, (width, 0.045, 0.004), (0, -0.0225, 0.0))
+    _bm_box(bm, (0.04, depth, 0.004), (-width / 2 + 0.02, -depth / 2, 0.0))
+    _bm_box(bm, (0.04, depth, 0.004), (width / 2 - 0.02, -depth / 2, 0.0))
+    me_y = bpy.data.meshes.new("esc_step_yellow"); bm.to_mesh(me_y); bm.free(); me_y.materials.append(yelm)
+    return me_b, me_y
+
+
+def _comb(name, parent, loc, width, flip=False):
+    """Comb plate: aluminium plate with teeth reaching over the step cleats. Faces +Y (teeth toward +Y) unless flip."""
+    alu = _flatmat("esc_comb", "#B9BEC5", 0.3, metal=0.9)
+    yel = _flatmat("esc_yellow", "#F2C230", 0.45, coat=0.3)
+    root = empty(name, parent, loc, (0, 0, 180 if flip else 0))
+    box(name + "_plate", (width, 0.16, 0.025), alu, parent=root, loc=(0, -0.08, 0.012))
+    box(name + "_band", (width, 0.03, 0.004), yel, parent=root, loc=(0, -0.03, 0.026))
+    nt = max(8, int(width / 0.045))
+    for k in range(nt):
+        x = -width / 2 + width * (k + 0.5) / nt
+        box(name + "_t", (width / nt * 0.42, 0.075, 0.012), alu, parent=root, loc=(x, 0.035, 0.008), rot=(R(-8), 0, 0))
+    return root
+
+
+def build_escalator(name, parent=None, loc=(0, 0, 0), rot_z=0.0, rise=ML_RISE, width=1.0, flat=1.0, ext=0.55,
+                    font_path=None, cutaway=False, truss=True, deck=True):
+    """Escalator running up toward local +Y. Step chain loop with linked-copy steps (top run horizontal, return
+    run inverted), comb plates at both landings (lower comb at y=0), landing plates, steel skirt panels, glass
+    balustrades with black handrails, newels with red STOP buttons, stainless deck / truss cladding.
+    cutaway=True leaves the +X side open (no skirt/glass/cladding there) for the Latch Lab model."""
+    E = {"width": width}
+    root = E["root"] = empty(name, parent, loc, (0, 0, rot_z))
+    pts, flips, info = esc_loop(rise, flat=flat, ext=ext)
+    E["info"] = info; E["loop"] = _Loop(pts, flips)
+    E["top"] = _Loop(pts[:info["top_n"]] + pts[info["top_n"] - 1:info["top_n"]], [0] * (info["top_n"] + 1))
+    body, yel = _step_meshes(width)
+    alu_d = _flatmat("esc_alu_dark", "#5E646C", 0.45, metal=0.8)
+    n = int(E["loop"].L / ESC_PITCH)
+    E["pitch"] = E["loop"].L / n
+    E["steps"] = []
+    for k in range(n):
+        st = empty("%s_step%02d" % (name, k), root)
+        for me, nm in ((body, "b"), (yel, "y")):
+            o = link(bpy.data.objects.new("%s_s%02d%s" % (name, k, nm), me)); o.parent = st
+        for sx in (-1, 1):                                    # step wheels
+            cyl("%s_sw%02d" % (name, k), 0.035, 0.025, "rubber", along="x", parent=st, loc=(sx * (width / 2 + 0.03), -0.36, -0.17), segs=16)
+        E["steps"].append(st)
+    yhi = info["yhi"]
+    plate = _flatmat("esc_landing", "#7C838C", 0.35, metal=0.9, bump=(70, 0.25))
+    for k, (y0, z0, sgn) in enumerate(((0.0, 0.0, -1), (yhi, rise, 1))):
+        pl = box("%s_landing%d" % (name, k), (width + 0.36, 1.2, 0.03), plate, parent=root, loc=(0, y0 + sgn * 0.6 + (-0.16 if sgn < 0 else 0.16), z0 + 0.015))
+        for j in range(5):
+            box("%s_lgroove%d" % (name, k), (width + 0.34, 0.01, 0.002), alu_d, parent=root, loc=(0, y0 + sgn * (0.3 + 0.18 * j) + (-0.16 if sgn < 0 else 0.16), z0 + 0.031))
+    E["comb_lo"] = _comb(name + "_comb_lo", root, (0, -0.01, 0.0), width)
+    E["comb_hi"] = _comb(name + "_comb_hi", root, (0, yhi + 0.01, rise), width, flip=True)
+    E["comb_lo_y"] = -0.01
+    # skirt, balustrade, handrail along the top-run profile
+    top = [p for p in pts[:info["top_n"]] if -0.3 <= p[0] <= yhi + 0.3]
+    steel = _flatmat("esc_skirt", "#C4CAD2", 0.22, metal=1.0)
+    glass = _flatmat("esc_glass", "#BFD8E6", 0.04, coat=1.0)
+    m, nt_, b = _mat("LL_esc_glass_t")
+    b.inputs["Base Color"].default_value = lin("#D7E8F0"); b.inputs["Roughness"].default_value = 0.02
+    b.inputs["Alpha"].default_value = 0.18; b.inputs["Coat Weight"].default_value = 1.0
+    glass = m
+    sides = (-1,) if cutaway else (-1, 1)
+    E["skirt_pts"] = top
+    for sx in sides:
+        x = sx * (width / 2 + 0.006)
+        _ribbon_wall("%s_skirt%d" % (name, sx), top, x, 0.02, 0.28, steel, root)
+        _ribbon_wall("%s_deck%d" % (name, sx), top, x + sx * 0.08, 0.27, 0.33, _flatmat("esc_deckcap", "#A8AEB6", 0.25, metal=1.0), root, thick=0.16)
+        _ribbon_wall("%s_glass%d" % (name, sx), top, x + sx * 0.1, 0.33, 0.98, glass, root, thick=0.012)
+        hr = [(x + sx * 0.1, y, z + 1.02) for y, z in top]
+        _curve("%s_rail%d" % (name, sx), hr, 0.035, "rubber", parent=root)
+        for k, (y0, z0, sgn) in enumerate(((top[0][0], top[0][1], -1), (top[-1][0], top[-1][1], 1))):
+            tr = torus("%s_newel%d%d" % (name, sx, k), 0.34, 0.035, "rubber", along="x", parent=root, loc=(x + sx * 0.1, y0 + sgn * 0.0, z0 + 0.68))
+            box("%s_newelglass%d%d" % (name, sx, k), (0.012, 0.6, 0.62), glass, parent=root, loc=(x + sx * 0.1, y0 + sgn * 0.12, z0 + 0.66))
+            box("%s_newelbase%d%d" % (name, sx, k), (0.17, 0.75, 0.33), _flatmat("esc_deckcap", "#A8AEB6", 0.25, metal=1.0), parent=root, loc=(x + sx * 0.08, y0 + sgn * 0.2, z0 + 0.165))
+    # red STOP buttons on the right-hand newel base at both landings (US: right side facing the newel)
+    E["stop_btn"] = []
+    for k, (y0, z0, sgn) in enumerate(((top[0][0], top[0][1], -1), (top[-1][0], top[-1][1], 1))):
+        sx = -1 if cutaway else 1
+        bx = sx * (width / 2 + 0.006) + sx * 0.08
+        pr = empty("%s_stop%d" % (name, k), root, (bx - sx * 0.0, y0 + sgn * 0.42, z0 + 0.2), (0, 0, 0))
+        box("%s_stopplate%d" % (name, k), (0.012 if True else 0.1, 0.12, 0.14), _flatmat("esc_yellow", "#F2C230", 0.45, coat=0.3), parent=pr, loc=(-sx * 0.088, 0, 0))
+        btn = cyl("%s_stopbtn%d" % (name, k), 0.035, 0.03, glow_mat("esc_red_btn", "#D3222A", 0.6), along="x", parent=pr, loc=(-sx * 0.105, 0, 0.0), segs=24)
+        E["stop_btn"].append(btn)
+        if font_path:
+            text("%s_stoptxt%d" % (name, k), "STOP", 0.028, "white", font_path, extrude=0.001, parent=pr, loc=(-sx * 0.095, 0, -0.052), rot=(R(90), 0, R(-90 * sx)))
+    if deck:                                                      # cladding under the incline (soffit) + side panels
+        clad = _flatmat("esc_clad", "#B7BDC5", 0.3, metal=1.0)
+        for sx in sides:
+            _ribbon_wall("%s_side%d" % (name, sx), top, sx * (width / 2 + 0.2), -1.1, 0.33, clad, root, thick=0.03)
+        if not cutaway:
+            _soffit(name + "_soffit", top, width + 0.42, 1.1, clad, root)
+    return E
+
+
+def _ribbon_wall(name, prof, x, z0, z1, material, parent, thick=0.01):
+    """Vertical wall in the YZ plane at local x following a (y, z) profile, from z+z0 to z+z1."""
+    bm = bmesh.new()
+    rows = []
+    for y, z in prof:
+        rows.append([bm.verts.new((x + dx, y, z + zz)) for dx, zz in ((-thick / 2, z0), (-thick / 2, z1), (thick / 2, z1), (thick / 2, z0))])
+    for a, b_ in zip(rows, rows[1:]):
+        for j in range(4):
+            bm.faces.new((a[j], a[(j + 1) % 4], b_[(j + 1) % 4], b_[j]))
+    bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _finish(bm, name, material, smooth_angle=30, parent=parent)
+
+
+def _soffit(name, prof, width, drop, material, parent):
+    bm = bmesh.new()
+    rows = [[bm.verts.new((sx * width / 2, y, z - drop)) for sx in (-1, 1)] for y, z in prof]
+    for a, b_ in zip(rows, rows[1:]):
+        bm.faces.new((a[0], a[1], b_[1], b_[0]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _finish(bm, name, material, smooth_angle=30, parent=parent)
+
+
+def set_escalator(E, s, lift=None):
+    """Place every step for chain travel s (m). Steps ride horizontal on the top run and flip on the turnarounds."""
+    lp = E["loop"]
+    for k, st in enumerate(E["steps"]):
+        p, f, tng = lp.at(s + k * E["pitch"])
+        st.location = p
+        st.rotation_euler = (math.pi * f, 0, 0) if f < 0.999 else (math.pi, 0, 0)
+
+
+def esc_travel(t, speed, stops=(), decel=0.9):
+    """Chain travel at time t for constant speed with optional stops: list of (t_stop, decel m/s2) or (t_stop,)."""
+    s = speed * t
+    for st_ in stops:
+        t0 = st_[0]; d = st_[1] if len(st_) > 1 else decel
+        if t > t0:
+            tstop = speed / d
+            dt = min(t - t0, tstop)
+            s = speed * t0 + speed * dt - 0.5 * d * dt * dt
+            break
+    return s
+
+
+def esc_point(E, y, z_off=0.0):
+    """World point on the top-run tread surface at local y (for Rivet / props riding the steps)."""
+    info = E["info"]; top = E["skirt_pts"]
+    for (y0, z0), (y1, z1) in zip(top, top[1:]):
+        if y0 <= y <= y1:
+            u = (y - y0) / (y1 - y0) if y1 > y0 else 0.0
+            zz = z0 + (z1 - z0) * u
+            break
+    else:
+        zz = top[0][1] if y < top[0][0] else top[-1][1]
+    return E["root"].matrix_world @ Vector((0, y, zz + z_off))
+
+
+def tread_z(E, y):
+    """Height of the step tread under local y (stair-stepped on the incline)."""
+    lp = E["top"]; best = None
+    for st in E["steps"]:
+        p = st.location
+        if st.rotation_euler[0] < 0.1 and p.y - 0.39 <= y <= p.y:
+            best = p.z if best is None else max(best, p.z)
+    return best if best is not None else esc_point(E, y).z - E["root"].matrix_world.translation.z
+
+
+def build_mall(font_path=None, loc=ML_LOC):
+    """Two-level US shopping-mall atrium (no store names): polished tile floor, upper floor slab with glass
+    railings at z = ML_RISE, storefronts with lit windows, columns, planters, benches and a skylight. An up
+    escalator (x = +0.8) and a down escalator (x = -0.8) side by side. Returns dict with both escalators."""
+    M = {}
+    root = M["root"] = empty("mall", loc=loc)
+    tile = _flatmat("ml_tile", "#D8D4CC", 0.12, coat=0.6, bump=(6, 0.04))
+    slabm = _flatmat("ml_slab", "#E9E6E0", 0.5)
+    rail = _flatmat("esc_skirt", "#C4CAD2", 0.22, metal=1.0)
+    m, nt_, b = _mat("LL_ml_rail_glass")
+    b.inputs["Base Color"].default_value = lin("#D7E8F0"); b.inputs["Roughness"].default_value = 0.02
+    b.inputs["Alpha"].default_value = 0.2; b.inputs["Coat Weight"].default_value = 1.0
+    rglass = m
+    box("ml_floor", (40, 40, 0.1), tile, parent=root, loc=(0, 4, -0.05))
+    for k in range(-10, 11):                                    # tile joints
+        box("ml_jx", (0.01, 40, 0.002), _flatmat("ml_joint", "#B9B4AA", 0.4), parent=root, loc=(k * 1.2, 4, 0.001))
+        box("ml_jy", (40, 0.01, 0.002), _flatmat("ml_joint", "#B9B4AA", 0.4), parent=root, loc=(0, 4 + k * 1.2, 0.001))
+    up = M["up"] = build_escalator("esc_up", root, (0.8, 0.0, 0.0), 0.0, ML_RISE, 1.0, font_path=font_path)
+    dn = M["down"] = build_escalator("esc_dn", root, (-0.8, 0.0, 0.0), 0.0, ML_RISE, 1.0, font_path=font_path)
+    yhi = up["info"]["yhi"]; M["yhi"] = yhi
+    box("ml_mid", (0.42, yhi + 0.4, 0.05), _flatmat("esc_deckcap", "#A8AEB6", 0.25, metal=1.0), parent=root, loc=(0, yhi / 2, -9))
+    # upper floor slab (beyond the upper landing) and side balconies
+    box("ml_upper", (40, 14, 0.5), slabm, parent=root, loc=(0, yhi + 0.4 + 7, ML_RISE - 0.25))
+    box("ml_upper_tile", (40, 14, 0.02), tile, parent=root, loc=(0, yhi + 0.4 + 7, ML_RISE + 0.01))
+    for sx in (-1, 1):
+        box("ml_balc%d" % sx, (6, yhi + 1, 0.5), slabm, parent=root, loc=(sx * 7.0, yhi / 2, ML_RISE - 0.25))
+        box("ml_balct%d" % sx, (6, yhi + 1, 0.02), tile, parent=root, loc=(sx * 7.0, yhi / 2, ML_RISE + 0.01))
+        box("ml_balcg%d" % sx, (0.02, yhi + 1, 1.0), rglass, parent=root, loc=(sx * 4.02, yhi / 2, ML_RISE + 0.5))
+        box("ml_balcr%d" % sx, (0.06, yhi + 1, 0.05), rail, parent=root, loc=(sx * 4.02, yhi / 2, ML_RISE + 1.02))
+    for x0, x1 in ((-4.0, -1.45), (1.45, 4.0)):                  # upper edge railing beside the escalator heads
+        box("ml_edgeg", (x1 - x0, 0.02, 1.0), rglass, parent=root, loc=((x0 + x1) / 2, yhi + 0.42, ML_RISE + 0.5))
+        box("ml_edger", (x1 - x0, 0.06, 0.05), rail, parent=root, loc=((x0 + x1) / 2, yhi + 0.42, ML_RISE + 1.02))
+    # storefronts both levels, both sides (lit windows, no names)
+    cols = ["#F3D9A4", "#CFE3F2", "#F2C7C0", "#DDEFD5", "#F0E3C8", "#D9D2F0"]
+    k = 0
+    for sx in (-1, 1):
+        for lv, z0 in ((0, 0.0), (1, ML_RISE)):
+            for j in range(-1, 4):
+                y = -2.0 + j * 3.2
+                x = sx * 10.0 if lv == 0 else sx * 10.0
+                box("ml_shopwall%d" % k, (0.3, 3.2, 3.6), _flatmat("ml_shopwall", "#3B4452", 0.6), parent=root, loc=(x, y, z0 + 1.8))
+                box("ml_win%d" % k, (0.05, 2.6, 2.4), glow_mat("ml_win%d" % (k % 6), cols[k % 6], 1.6), parent=root, loc=(x - sx * 0.17, y, z0 + 1.45))
+                box("ml_awn%d" % k, (0.25, 2.8, 0.25), glow_mat("ml_awn", "#FFF2DA", 2.2), parent=root, loc=(x - sx * 0.22, y, z0 + 3.0))
+                k += 1
+        for j in range(-1, 4):
+            cyl("ml_col%d%d" % (sx, j), 0.22, ML_RISE * 2 + 1, _flatmat("ml_col", "#EEEBE5", 0.4), parent=root, loc=(sx * 4.6, -2.0 + j * 3.2, ML_RISE + 0.5))
+    box("ml_ceiling", (40, 40, 0.2), slabm, parent=root, loc=(0, 4, ML_RISE * 2 + 1.1))
+    box("ml_sky", (6, 12, 0.05), glow_mat("ml_skylight", "#EAF3FF", 3.0), parent=root, loc=(0, 3.5, ML_RISE * 2 + 0.98))
+    for j, (x, y) in enumerate(((-3.6, -3.4), (3.6, -3.4), (-3.4, 4.5), (3.4, 4.5))):
+        cyl("ml_planter%d" % j, 0.45, 0.55, _flatmat("ml_planter", "#5A606A", 0.5), parent=root, loc=(x, y, 0.275))
+        for q in range(5):
+            ball("ml_leaf%d%d" % (j, q), 0.28, _flatmat("ml_leaf", "#3E7A3C", 0.8, bump=(40, 0.3)), scale=(1, 1, 1.4), parent=root,
+                 loc=(x + 0.18 * math.cos(q * 1.3), y + 0.18 * math.sin(q * 1.3), 0.75 + 0.08 * q))
+    for j, y in enumerate((-4.0, 6.0)):
+        box("ml_bench%d" % j, (1.6, 0.45, 0.06), _flatmat("ml_bench", "#9C6B43", 0.5), parent=root, loc=(-3.2, y, 0.45))
+    return M
+
+
+# ---- Latch Lab teaching model: escalator with motor, brake and safety switches (scaled by EM_SCALE)
+
+def _switch(name, parent, loc, rot=(0, 0, 0), size=(0.12, 0.08, 0.1)):
+    """Safety switch: dark body, highlight shell, status LED (green/red), lever."""
+    S = {}
+    root = S["root"] = empty(name, parent, loc, rot)
+    S["body"] = box(name + "_body", size, "dark", bevel=0.01, parent=root)
+    S["hi"] = box(name + "_hi", tuple(v + 0.02 for v in size), "amber_soft", bevel=0.012, parent=root)
+    S["hi"].hide_render = True
+    S["led_m"] = var_mat(name + "_led", "#2BD36B", emit=4.0)
+    S["led"] = ball(name + "_ledb", 0.022, S["led_m"], parent=root, loc=(0, -size[1] / 2 - 0.01, size[2] * 0.25))
+    S["lever"] = empty(name + "_lev", root, (0, -size[1] / 2, -size[2] * 0.2))
+    box(name + "_levb", (0.02, 0.012, 0.12), "steel", parent=S["lever"], loc=(0, -0.01, -0.05))
+    return S
+
+
+def set_switch(S, ok=True, hi=False, trip=0.0, show_led=True):
+    set_var_mat(S["led_m"], "#2BD36B" if ok else "#FF2E2E", 4.0 if show_led else 0.0)
+    S["hi"].hide_render = not hi
+    S["lever"].rotation_euler = (R(-35 * trip), 0, 0)
+
+
+def build_escalator_model(font_path=None, loc=EM_LOC):
+    """Latch Lab teaching model of an escalator (scale EM_SCALE, runs up toward world +X, open side facing the
+    camera at -Y): see-through truss, step chain loop with steps, drive and tension sprockets, motor + gearbox,
+    drum brake (two shoes on arms, closing spring, power-held electromagnet), controller and power wiring, and the
+    safety switches: comb (both ends), skirt, broken chain, missing step, overspeed. On a navy plinth."""
+    G = {}
+    base = G["base"] = empty("esc_model", loc=loc)
+    box("em_plinth", (4.2, 0.9, 0.24), "navy", bevel=0.02, parent=base, loc=(1.6, 0.0, 0.12))
+    box("em_trim", (4.22, 0.92, 0.02), "steel", parent=base, loc=(1.6, 0.0, 0.24))
+    sc_ = G["scale"] = empty("em_scale", base, (0, 0, 0.24 + 1.42 * EM_SCALE), (0, 0, -90))
+    sc_.scale = (EM_SCALE,) * 3
+    E = G["E"] = build_escalator("em", sc_, (0, 0, 0), 0.0, 2.4, 1.0, flat=0.8, ext=0.55, font_path=font_path, cutaway=True, deck=False)
+    info = E["info"]
+    # see-through truss on the camera side (+X local) and solid back panel
+    xr = 0.62
+    top = E["skirt_pts"]
+    _ribbon_wall("em_truss_back", top, -0.75, -1.35, 0.3, _flatmat("em_back", "#1A2A44", 0.6), sc_, thick=0.03)
+    for i in range(0, len(top) - 1, 2):
+        y, z = top[i]
+        cyl("em_post%d" % i, 0.018, 1.35, "xray_dim", parent=sc_, loc=(xr, y, z - 0.68))
+    _curve("em_chord_top", [(xr, y, z + 0.0) for y, z in top], 0.02, "xray", parent=sc_)
+    _curve("em_chord_bot", [(xr, y, z - 1.35) for y, z in top], 0.02, "xray", parent=sc_)
+    _ribbon_wall("em_skirt_x", top, 0.506, 0.02, 0.28, "xray_dim", sc_, thick=0.01)
+    # step chain on the camera side
+    lp = E["loop"]
+    n = int(lp.L / 0.2)
+    G["chain_pitch"] = lp.L / n
+    G["links"] = []
+    cm = var_mat("em_chain", "#2A2E35", emit=0.0, rough=0.4)
+    G["chain_m"] = cm
+    for k in range(n):
+        o = empty("em_link%03d" % k, sc_)
+        box("em_lp%03d" % k, (0.02, 0.2, 0.05), cm, bevel=0.008, parent=o, loc=(0, -0.1, 0))
+        cyl("em_lr%03d" % k, 0.03, 0.05, "steel", along="x", parent=o, segs=12)
+        G["links"].append(o)
+    G["chain_x"] = 0.56
+    # sprockets
+    G["sprockets"] = []
+    for nm, (cy, cz) in (("hi", info["hi_c"]), ("lo", info["lo_c"])):
+        sp = empty("em_spr_" + nm, sc_, (0.58, cy, cz))
+        cyl("em_spr_disc_" + nm, info["rs"] - 0.02, 0.04, "steel", along="x", parent=sp, segs=48)
+        cyl("em_spr_hub_" + nm, 0.08, 0.1, "dark", along="x", parent=sp, segs=24)
+        for j in range(14):
+            a = 2 * math.pi * j / 14
+            box("em_spr_t_" + nm, (0.04, 0.06, 0.06), "steel", parent=sp, loc=(0, (info["rs"] + 0.005) * math.cos(a), (info["rs"] + 0.005) * math.sin(a)), rot=(a, 0, 0))
+        cyl("em_spr_axle_" + nm, 0.035, 1.3, "dark", along="x", parent=sc_, loc=(0.0, cy, cz))
+        G["sprockets"].append(sp)
+    # motor, gearbox, drum brake beyond the upper turnaround
+    hy, hz = info["hi_c"]
+    my, mz = hy + 0.95, hz - 0.35
+    G["motor_c"] = (my, mz)
+    mot = G["motor"] = empty("em_motor", sc_, (0.15, my, mz))
+    cyl("em_mot_body", 0.24, 0.55, _flatmat("em_motor", "#2E4E86", 0.35, coat=0.5), along="x", parent=mot, segs=40)
+    for j in range(10):
+        box("em_mot_fin", (0.5, 0.02, 0.05), "dark", parent=mot, loc=(0, 0, 0.245), rot=(2 * math.pi * j / 10, 0, 0))
+    box("em_gearbox", (0.4, 0.42, 0.42), "dark", bevel=0.03, parent=sc_, loc=(0.15, my - 0.42, mz + 0.05))
+    cyl("em_shaft", 0.03, 0.55, "steel", along="x", parent=sc_, loc=(0.6, my, mz))
+    # drive chain from gearbox sprocket to main sprocket (simple loop curve)
+    dc = [(0.62, my - 0.42 + 0.15 * math.cos(a), mz + 0.05 + 0.15 * math.sin(a)) for a in [i * math.pi / 8 for i in range(17)]]
+    _curve("em_drivechain", [(0.66, my - 0.42, mz + 0.2), (0.66, hy + 0.1, hz + 0.32), (0.66, hy + 0.1, hz - 0.32), (0.66, my - 0.42, mz - 0.1)], 0.018, "dark", parent=sc_)
+    # brake: drum on the motor shaft (camera side), two shoes on arms pivoting below, spring on top, magnet between
+    bk = G["brake"] = empty("em_brake", sc_, (0.78, my, mz))
+    G["drum"] = cyl("em_drum", 0.2, 0.12, _flatmat("em_drum", "#9DA3AB", 0.3, metal=1.0), along="x", parent=bk, segs=48)
+    for j in range(6):
+        a = 2 * math.pi * j / 6
+        cyl("em_drum_bolt", 0.018, 0.13, "dark", along="x", parent=G["drum"], loc=(0, 0.11 * math.cos(a), 0.11 * math.sin(a)), segs=10)
+    G["arms"] = []
+    for side in (-1, 1):
+        arm = empty("em_arm%d" % side, bk, (0, side * 0.27, -0.34))
+        box("em_armbar%d" % side, (0.05, 0.05, 0.72), "steel", bevel=0.01, parent=arm, loc=(0, 0, 0.34))
+        shoe = box("em_shoe%d" % side, (0.13, 0.05, 0.24), _flatmat("em_shoe", "#C96A1E", 0.6), bevel=0.01, parent=arm, loc=(0, -side * 0.045, 0.34))
+        cyl("em_pivot%d" % side, 0.03, 0.08, "dark", along="x", parent=arm, segs=16)
+        G["arms"].append((arm, side, shoe))
+    G["spring"] = helix("em_spring", 0.05, 0.012, -0.36, 0.36, 7, _flatmat("em_spring", "#D9DEE4", 0.25, metal=1.0), parent=bk, loc=(0, 0, 0))
+    G["spring"].rotation_euler = (0, 0, R(90)); G["spring"].location = (0.0, 0.0, 0.43)
+    G["spring_hi"] = helix("em_spring_hi", 0.056, 0.016, -0.36, 0.36, 7, "amber_soft", parent=bk, loc=(0, 0, 0.43))
+    G["spring_hi"].rotation_euler = (0, 0, R(90)); G["spring_hi"].hide_render = True
+    G["mag_m"] = var_mat("em_mag", "#B87333", emit=0.0, rough=0.3)
+    G["magnet"] = cyl("em_magnet", 0.07, 0.24, G["mag_m"], along="y", parent=bk, loc=(0, 0, 0.3), segs=24)
+    # controller + power wiring
+    G["ctrl"] = box("em_ctrl", (0.32, 0.5, 0.6), "navy", bevel=0.02, parent=sc_, loc=(0.2, my + 0.15, mz + 0.85))
+    G["ctrl_led_m"] = var_mat("em_ctrl_led", "#2BD36B", emit=4.0)
+    ball("em_ctrl_led", 0.03, G["ctrl_led_m"], parent=sc_, loc=(0.37, my + 0.15, mz + 1.0))
+    G["pw_on"] = var_mat("em_wire", "#F59E0B", emit=6.0, rough=0.4)
+    wires = []
+    wires.append([(0.37, my + 0.1, mz + 0.6), (0.6, my + 0.1, mz + 0.45), (0.78, my, mz + 0.3)])         # to magnet
+    wires.append([(0.37, my + 0.25, mz + 0.6), (0.4, my + 0.3, mz + 0.25), (0.3, my + 0.05, mz + 0.05)])  # to motor
+    wires.append([(0.37, my - 0.05, mz + 0.85), (0.62, hy - 0.5, info["rise"] - 0.05), (0.62, info["ytop"] - 0.4, info["rise"] - 0.12)])
+    G["wires"] = [_curve("em_wire%d" % i, w, 0.02, G["pw_on"], parent=sc_) for i, w in enumerate(wires)]
+    # safety switches (local coords inside the scaled model)
+    sw = G["sw"] = {}
+    sw["comb_lo"] = _switch("em_sw_comb_lo", sc_, (0.62, -0.25, -0.12), size=(0.12, 0.16, 0.12))
+    sw["comb_hi"] = _switch("em_sw_comb_hi", sc_, (0.62, info["yhi"] + 0.25, info["rise"] - 0.12), size=(0.12, 0.16, 0.12))
+    mid = len(top) // 2
+    sy, sz = top[mid]
+    sw["skirt"] = _switch("em_sw_skirt", sc_, (0.6, sy, sz + 0.1), size=(0.1, 0.18, 0.12))
+    ly, lz = info["lo_c"]
+    sw["chain"] = _switch("em_sw_chain", sc_, (0.66, ly - 0.15, lz - 0.55), size=(0.12, 0.18, 0.14))
+    sw["missing"] = _switch("em_sw_missing", sc_, (0.62, 0.55, -0.48), size=(0.12, 0.14, 0.1))
+    G["beam_m"] = var_mat("em_beam", "#3FD0FF", emit=6.0)
+    G["beam"] = cyl("em_beam", 0.03, 0.42, G["beam_m"], parent=sc_, loc=(0.45, 0.55, -0.26))
+    sw["speed"] = _switch("em_sw_speed", sc_, (0.7, hy - 0.5, hz - 0.1), size=(0.12, 0.14, 0.12))
+    # stop buttons are on the escalator (E["stop_btn"])
+    G["jam"] = box("em_jam", (0.14, 0.1, 0.08), _flatmat("em_jam", "#2F7BD6", 0.5, coat=0.4), bevel=0.02, parent=sc_, loc=(0.0, 0.03, 0.06))
+    G["jam"].hide_render = True
+    return G
+
+
+def set_escalator_model(G, s, power=True, brake=0.0, hi=(), tripped=(), jam=0.0, missing_beam=False, chain_glow=False,
+                        mag_glow=None):
+    """s = chain travel; power False darkens the wiring + magnet; brake 0 open .. 1 clamped; hi = keys to
+    highlight ('comb_lo', 'skirt', ... , 'spring', 'magnet', 'drum', 'motor'); tripped = switch keys showing red."""
+    E = G["E"]
+    set_escalator(E, s)
+    lp = E["loop"]
+    for k, o in enumerate(G["links"]):
+        p, f, tng = lp.at(s + k * G["chain_pitch"])
+        o.location = (G["chain_x"], p.y, p.z)
+        o.rotation_euler = (math.atan2(tng.z, tng.y), 0, 0)
+    set_var_mat(G["chain_m"], "#F59E0B" if chain_glow else "#2A2E35", 3.0 if chain_glow else 0.0)
+    for sp in G["sprockets"]:
+        sp.rotation_euler = (-s / E["info"]["rs"], 0, 0)
+    G["drum"].rotation_euler = (-s * 3.0, 0, 0)
+    G["motor"].rotation_euler = (0, 0, 0)
+    for arm, side, shoe in G["arms"]:
+        arm.rotation_euler = (R(side * (-7.0 * (1 - brake))), 0, 0)
+    G["spring"].scale = (1.0 - 0.14 * (1 - brake), 1, 1)
+    G["spring_hi"].scale = G["spring"].scale
+    G["spring_hi"].hide_render = "spring" not in hi
+    mg = power if mag_glow is None else mag_glow
+    set_var_mat(G["mag_m"], "#FFB547" if mg else "#B87333", 7.0 if mg else 0.0)
+    set_var_mat(G["pw_on"], "#F59E0B" if power else "#20242B", 6.0 if power else 0.0)
+    set_var_mat(G["ctrl_led_m"], "#2BD36B" if power else "#FF2E2E", 4.0)
+    for k, S in G["sw"].items():
+        set_switch(S, ok=k not in tripped, hi=k in hi, trip=1.0 if k in tripped else 0.0)
+    G["jam"].hide_render = jam <= 0.0
+    if jam > 0:
+        G["jam"].location = (0.0, 0.03 - 0.06 * jam, 0.05)
+    E["comb_lo"].location = (0, E["comb_lo_y"] - 0.05 * jam, 0.0)
+    G["beam"].hide_render = not missing_beam
