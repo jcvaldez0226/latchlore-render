@@ -1,0 +1,1 @@
+{"out_name": "015b-railroad-crossing-patch", "scene": "render-jobs/scenes/015-railroad-crossing.py", "fps": 24, "duration": 49.6, "res": [1080, 1920], "samples": 24, "frame_start": 768, "frame_end": 854, "assets": [{"url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr", "name": "sky.hdr"}]}
