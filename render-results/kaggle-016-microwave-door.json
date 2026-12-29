@@ -1,0 +1,30 @@
+{
+  "job": {
+    "out_name": "016-microwave-door",
+    "scene": "render-jobs/scenes/016-microwave-door.py",
+    "fps": 24,
+    "duration": 51.1,
+    "res": [
+      1080,
+      1920
+    ],
+    "samples": 24,
+    "assets": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr",
+        "name": "sky.hdr"
+      }
+    ]
+  },
+  "gpu": "Tesla T4, 15360 MiB\nTesla T4, 15360 MiB",
+  "assets_ok": [
+    "sky.hdr"
+  ],
+  "blender": "5.3.1",
+  "mp4": "016-microwave-door.mp4",
+  "mp4_bytes": 55656106,
+  "frames": 1226,
+  "sec_per_frame_first": 8.39,
+  "sec_per_frame_avg": 3.65,
+  "total_s": 4677.1
+}
