@@ -1,0 +1,43 @@
+{
+ "type": "posts",
+ "posts": [
+  {
+   "ref": "013-facebook",
+   "service": "facebook",
+   "text": "Why does your seatbelt lock when you yank it? Inside the pillar is a spring-loaded spool with a ratchet gear. Yank the belt and a weighted lever flies out to catch the teeth. Brake hard and a heavy pendulum swings forward and jams a pawl into the gear. Federal rules say it must lock within about an inch (25 mm) in a hard stop, and belts cut the risk of dying in a crash by 45% for front-seat car riders. Ever had yours lock at the worst moment? 👇 #howitworks #carsafety #seatbelt #engineering #science",
+   "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/013-seatbelt-lock/seatbelt-lock.mp4",
+   "dueAt": "2026-12-31T07:30:00+08:00",
+   "metadata": {
+    "facebook": {
+     "type": "reel"
+    }
+   }
+  },
+  {
+   "ref": "013-tiktok",
+   "service": "tiktok",
+   "text": "Why does your seatbelt lock when you yank it? 🔒 A spinning lever and a swinging pendulum are hiding in the pillar next to you. Ever had yours lock at the worst moment? #howitworks #carsafety #seatbelt #engineering #fyp",
+   "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/013-seatbelt-lock/seatbelt-lock.mp4",
+   "dueAt": "2026-12-31T07:45:00+08:00",
+   "metadata": {
+    "tiktok": {
+     "isAiGenerated": true
+    }
+   }
+  },
+  {
+   "ref": "005-youtube",
+   "service": "youtube",
+   "text": "At 35,000 feet (10,700 m), the cabin is pressurized like a balloon, about 8 psi (55 kPa) more than the thin air outside. On a door 6 ft by 3.5 ft (1.8 x 1.1 m), that's over 24,000 lb (10,900 kg) holding it shut. Most airliner doors are plug doors: bigger than their frame, so they must move inward before they can swing out. The air itself is the lock.\n\nDid you know this? Tell us in the comments.\n\n#shorts #howitworks #aviation #airplane #engineering #science",
+   "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/005-plane-door-midair/plane-door-midair.mp4",
+   "dueAt": "2026-12-31T09:00:00+08:00",
+   "metadata": {
+    "youtube": {
+     "title": "What if you pull a plane door handle mid-flight? #shorts",
+     "categoryId": "27",
+     "madeForKids": false
+    }
+   }
+  }
+ ]
+}
