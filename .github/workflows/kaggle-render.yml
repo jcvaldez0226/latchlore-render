@@ -27,13 +27,36 @@ jobs:
             [ -n "$KAGGLE_API_TOKEN" ] || { echo "KAGGLE_API_TOKEN secret is missing" > "$log"; continue; }
             python tools/kaggle/make_kernel.py "$f" build/kernel >> "$log" 2>&1 || { echo "KERNEL BUILD FAILED" >> "$log"; continue; }
             id=$(python -c "import json;print(json.load(open('build/kernel/kernel-metadata.json'))['id'])")
-            kaggle kernels push -p build/kernel >> "$log" 2>&1 || { echo "PUSH FAILED" >> "$log"; continue; }
-            for i in $(seq 1 320); do
-              sleep 60
-              st=$(kaggle kernels status "$id" 2>&1 | tail -1); echo "$(date -u +%H:%M) $st" >> "$log"
-              echo "$st" | grep -qiE 'complete|error|cancel' && break
-            done
-            mkdir -p "build/out-$n"; kaggle kernels output "$id" -p "build/out-$n" >> "$log" 2>&1 || true
+            want="${n#kaggle-}"; deadline=$(( $(date +%s) + 330*60 ))
+            kstat() { kaggle kernels status "$id" 2>&1 | tail -1; }
+            wait_done() {
+              while [ "$(date +%s)" -lt "$deadline" ]; do
+                st=$(kstat); echo "$(date -u +%H:%M) $st" >> "$log"
+                echo "$st" | grep -qiE 'complete|error|cancel' && return 0
+                sleep 60
+              done
+              echo "GAVE UP WAITING (kernel never finished in time)" >> "$log"; return 1
+            }
+            fetch_out() {
+              rm -rf "build/out-$n"; mkdir -p "build/out-$n"
+              kaggle kernels output "$id" -p "build/out-$n" >> "$log" 2>&1 || true
+              python -c "import json,sys,os;d=json.load(open(sys.argv[1]));m=d.get('mp4');print(d['job']['out_name'] if m and os.path.exists(os.path.join(os.path.dirname(sys.argv[1]),m)) else '')" "build/out-$n/result.json" 2>/dev/null || true
+            }
+            # A previous run may have given up while its kernel version was still queued or running on Kaggle.
+            # Never stack a second version on top of it: wait for it first, and reuse its output if it is this job.
+            st0=$(kstat); echo "start status: $st0" >> "$log"; got=""; o=""
+            if echo "$st0" | grep -qiE 'queued|running'; then echo "kernel busy with an earlier version; waiting for it" >> "$log"; wait_done || true; fi
+            if kstat | grep -qi complete; then
+              o=$(fetch_out); [ "$o" = "$want" ] && got=1 && echo "REUSED finished output of an earlier kernel version for $want" >> "$log"
+            fi
+            if [ -z "$got" ] && ! kstat | grep -qiE 'queued|running'; then
+              kaggle kernels push -p build/kernel >> "$log" 2>&1 || { echo "PUSH FAILED" >> "$log"; continue; }
+              sleep 60; wait_done || true
+              o=$(fetch_out)
+            fi
+            if [ "$o" != "$want" ] && [ -f "build/out-$n/result.json" ] && ! grep -q "\"$want\"" "build/out-$n/result.json"; then
+              echo "Kaggle output belongs to another job; not using it" >> "$log"; rm -rf "build/out-$n"; mkdir -p "build/out-$n"
+            fi
             cp "build/out-$n/result.json" "render-results/$n.json" 2>/dev/null || true
             for j in build/out-$n/*.jpg build/out-$n/*.mp4; do [ -f "$j" ] && cp "$j" "build/media/${n}__$(basename "$j")"; done
             ls -la build/out-$n >> "$log" 2>&1 || true

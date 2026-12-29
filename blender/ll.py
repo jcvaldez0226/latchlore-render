@@ -5386,3 +5386,499 @@ def ease_io(u):
 
 def ease_in(u):
     u = max(0.0, min(1.0, u)); return u * u
+
+# ---------------------------------------------------------------- backyard woodpile + chainsaw chain brake (020)
+
+BY_LOC = (400.0, 0.0, 0.0)          # backyard set origin; fence along X at local y = 3.2, viewer at -Y
+BY_LOG = (0.62, 0.62, 0.80)         # log on the sawbuck (local), axis along Y; cut on the overhang at y ~ 0.04
+BY_LOG_R = 0.13
+GB_LOC = (0.35, 1.05, 1.25)         # giant chain-brake teaching model, drum centre (world, Latch Lab); faces -Y
+GB_DRUM_R = 0.30
+GB_BAND_R = 0.335
+SAW_BAR = (0.30, 0.76, -0.005, 0.03, -0.098)   # bar x0, nose centre x, centre z, half height, y (saw local)
+
+
+def build_backyard(font_path=None, loc=BY_LOC):
+    """US backyard with a wooden privacy fence (y=3.2), trees, a small shed, a firewood stack, a chopping stump and a
+    sawbuck holding a log (axis along Y). Sunny. Returns dict."""
+    B = {}
+    root = B["root"] = empty("backyard", loc=loc)
+    o = Vector(loc)
+    grass = _flatmat("by_grass", "#4C7433", 0.92, bump=(70, 0.7))
+    dirt = _flatmat("by_dirt", "#5E4A36", 0.95, bump=(40, 0.5))
+    bark = _flatmat("by_bark", "#5A4230", 0.92, bump=(45, 0.9))
+    endw = _flatmat("by_endgrain", "#D7B98C", 0.8, bump=(120, 0.15))
+    wood = _flatmat("by_fence", "#A97E54", 0.8, bump=(30, 0.2))
+    wood2 = _flatmat("by_fence2", "#9A7049", 0.8, bump=(30, 0.2))
+    lumber = _flatmat("by_lumber", "#C59A68", 0.7, bump=(30, 0.15))
+    box("by_ground", (60, 60, 0.1), grass, parent=root, loc=(0, 0, -0.05))
+    cyl("by_patch", 1.7, 0.012, dirt, segs=48, parent=root, loc=(0.3, 0.3, 0.006))
+    for k in range(40):                                    # sawdust flecks on the dirt
+        a = k * 2.399; rr = 0.15 + 0.012 * k
+        box("by_dust", (0.035, 0.02, 0.004), endw, parent=root, loc=(0.62 + rr * math.cos(a) * 0.8, 0.1 + rr * math.sin(a) * 0.5, 0.013), rot=(0, 0, a))
+    # privacy fence
+    for i in range(-40, 41):
+        box("by_board", (0.135, 0.02, 1.85), wood if i % 3 else wood2, parent=root, loc=(i * 0.14, 3.2, 0.925))
+    for z in (0.35, 1.5):
+        box("by_rail", (11.5, 0.05, 0.09), wood2, parent=root, loc=(0, 3.25, z))
+    for i in range(-5, 6):
+        box("by_post", (0.1, 0.1, 1.95), wood2, parent=root, loc=(i * 1.12, 3.27, 0.97))
+    for k, (x, y, h) in enumerate([(-3.4, 6.5, 7.5), (-0.6, 8.0, 8.5), (2.4, 6.8, 7.0), (5.4, 7.5, 8.0), (-6.5, 7.2, 6.5)]):
+        build_tree((x, y, 0), h=h, parent=root, seed=k)
+    # shed (screen left)
+    sid = _flatmat("by_shed", "#6F7F6E", 0.75, bump=(18, 0.1))
+    box("by_shed", (2.0, 1.6, 2.0), sid, parent=root, loc=(-3.0, 2.1, 1.0))
+    box("by_shed_roof", (2.3, 1.9, 0.08), _flatmat("by_roof", "#3A3F47", 0.8, bump=(50, 0.3)), parent=root, loc=(-3.0, 2.1, 2.08), rot=(R(-8), 0, 0))
+    box("by_shed_door", (0.8, 0.02, 1.7), _flatmat("by_door", "#E8E4DA", 0.6), parent=root, loc=(-2.8, 1.29, 0.86))
+    box("by_shed_trim", (2.04, 0.03, 0.06), "white", parent=root, loc=(-3.0, 1.29, 1.97))
+    # firewood stack (screen right, against the fence)
+    for row in range(5):
+        for k in range(10 - (row % 2)):
+            rr = 0.075 + 0.012 * ((k * 7 + row * 3) % 4)
+            x = 1.75 + k * 0.17 + (0.085 if row % 2 else 0.0)
+            cyl("by_split", rr, 0.46, bark, segs=10, along="y", parent=root, loc=(x, 2.55, 0.08 + row * 0.15))
+            cyl("by_split_end", rr - 0.01, 0.005, endw, segs=10, along="y", parent=root, loc=(x, 2.318, 0.08 + row * 0.15))
+    box("by_stack_rail", (1.9, 0.08, 0.06), lumber, parent=root, loc=(2.55, 2.55, 0.0))
+    # chopping stump (screen left of the work area)
+    cyl("by_stump", 0.26, 0.45, bark, segs=24, parent=root, loc=(-1.05, -0.15, 0.225))
+    cyl("by_stump_top", 0.25, 0.01, endw, segs=24, parent=root, loc=(-1.05, -0.15, 0.452))
+    # sawbuck: two X frames + a stretcher; log rests in the upper V
+    lx, ly, lz = BY_LOG
+    for y in (ly - 0.32, ly + 0.4):
+        for s in (-1, 1):
+            box("by_buck_leg", (0.07, 0.05, 1.25), lumber, parent=root, loc=(lx, y, 0.56), rot=(0, R(28 * s), 0))
+    box("by_buck_str", (0.05, 0.8, 0.06), lumber, parent=root, loc=(lx, ly, 0.42))
+    B["log"] = cyl("by_log", BY_LOG_R, 1.6, bark, segs=28, along="y", parent=root, loc=(lx, ly, lz))
+    for y in (ly - 0.802, ly + 0.802):
+        cyl("by_log_end", BY_LOG_R - 0.012, 0.004, endw, segs=28, along="y", parent=root, loc=(lx, y, lz))
+    B["kerf"] = box("by_kerf", (0.12, 0.012, 0.04), _flatmat("by_kerf", "#2A1E14", 0.9), parent=root, loc=(lx, 0.04, lz + BY_LOG_R - 0.025))
+    # light
+    sun = bpy.data.lights.new("by_sun", "SUN"); sun.energy = 3.6; sun.angle = R(1.5); sun.color = (1.0, 0.95, 0.86)
+    so = link(bpy.data.objects.new("by_sun", sun)); so.rotation_euler = (R(48), 0, R(-35))
+    B["sun"] = so
+    area("by_fill", o + Vector((0.5, -3.2, 2.2)), o + Vector((0.3, 0.3, 1.0)), 3.0, 140, (0.85, 0.9, 1.0))
+    return B
+
+
+def build_ppe_helmet(J):
+    """Forestry helmet with a mesh visor and ear muffs on Rivet's head joint."""
+    h = J["head"]
+    shell = _flatmat("ppe_helmet", "#F59E0B", 0.35, coat=0.6)
+    ball("ppe_dome", 0.165, shell, scale=(1.0, 1.08, 0.72), parent=h, loc=(0, 0.01, 0.235))
+    cyl("ppe_brim", 0.172, 0.018, shell, r2=0.168, parent=h, loc=(0, 0.0, 0.215))
+    box("ppe_ridge", (0.03, 0.30, 0.02), shell, bevel=0.008, parent=h, loc=(0, 0.01, 0.35))
+    for sx in (-1, 1):
+        cyl("ppe_muff", 0.058, 0.045, "dark", along="x", parent=h, loc=(sx * 0.168, 0.0, 0.12), bevel=0.01)
+        torus("ppe_muff_ring", 0.05, 0.006, shell, along="x", parent=h, loc=(sx * 0.192, 0.0, 0.12))
+        box("ppe_arm", (0.012, 0.03, 0.12), "dark", parent=h, loc=(sx * 0.17, -0.02, 0.2))
+    vf = empty("ppe_visor", h, (0, -0.16, 0.12))
+    mesh = _flatmat("ppe_mesh", "#20242B", 0.5, metal=0.6)
+    box("ppe_visor_top", (0.27, 0.012, 0.014), "dark", parent=vf, loc=(0, 0, 0.085))
+    box("ppe_visor_bot", (0.27, 0.012, 0.014), "dark", parent=vf, loc=(0, 0, -0.07))
+    for k in range(13):
+        box("ppe_vbar", (0.003, 0.006, 0.155), mesh, parent=vf, loc=(-0.12 + 0.02 * k, 0, 0.008))
+    for k in range(7):
+        box("ppe_hbar", (0.25, 0.006, 0.003), mesh, parent=vf, loc=(0, 0, -0.06 + 0.024 * k))
+    return vf
+
+
+def _fan(name, r, a0, a1, material, parent=None, loc=(0, 0, 0), steps=16):
+    """Flat circular sector in the local XZ plane (angle from +X toward +Z), facing -Y."""
+    bm = bmesh.new()
+    c = bm.verts.new((0, 0, 0))
+    vs = [bm.verts.new((r * math.cos(R(a0 + (a1 - a0) * i / steps)), 0, r * math.sin(R(a0 + (a1 - a0) * i / steps)))) for i in range(steps + 1)]
+    for i in range(steps):
+        bm.faces.new((c, vs[i + 1], vs[i]))
+    return _finish(bm, name, material, smooth_angle=180, parent=parent, loc=loc)
+
+
+def stadium_point(x0, x1, zc, r, s):
+    """Point + tangent angle on a stadium loop (rear arc at x0, nose arc at x1, radius r) at arc length s.
+    Order: top run toward the nose, nose arc, bottom run back, rear arc. Angle = rotation about +Y for a +X tangent."""
+    L = x1 - x0; P = 2 * L + 2 * math.pi * r
+    s %= P
+    if s < L:
+        return Vector((x0 + s, 0, zc + r)), 0.0
+    s -= L
+    if s < math.pi * r:
+        a = math.pi / 2 - s / r
+        return Vector((x1 + r * math.cos(a), 0, zc + r * math.sin(a))), math.pi / 2 - a
+    s -= math.pi * r
+    if s < L:
+        return Vector((x1 - s, 0, zc - r)), math.pi
+    s -= L
+    a = -math.pi / 2 - s / r
+    return Vector((x0 + r * math.cos(a), 0, zc + r * math.sin(a))), math.pi / 2 - a
+
+
+def build_chainsaw(name="saw", parent=None, loc=(0, 0, 0), font_path=None, n_teeth=44):
+    """Generic gas chainsaw (no brand): origin at the rear-handle grip, +X forward, Z up, bar + chain on the -Y side.
+    Navy body, steel covers, amber hand guard (pivots forward about Y). Returns dict."""
+    C = {}
+    root = C["root"] = empty(name, parent, loc)
+    body = _flatmat("saw_body", "#1E3D73", 0.4, coat=0.5)
+    grip = _flatmat("saw_grip", "#14171C", 0.85, bump=(300, 0.3))
+    box(name + "_body", (0.27, 0.12, 0.17), body, bevel=0.025, parent=root, loc=(0.19, 0, 0.02))
+    box(name + "_top", (0.15, 0.10, 0.05), "steel", bevel=0.015, parent=root, loc=(0.16, 0, 0.12))
+    for k in range(5):
+        box(name + "_fin", (0.006, 0.104, 0.02), "dark", parent=root, loc=(0.1 + 0.03 * k, 0, 0.15))
+    box(name + "_base", (0.40, 0.10, 0.02), "dark", bevel=0.006, parent=root, loc=(0.12, 0, -0.075))
+    box(name + "_grip", (0.13, 0.034, 0.034), grip, bevel=0.012, parent=root, loc=(0.0, 0, 0.0))
+    box(name + "_post", (0.03, 0.03, 0.08), grip, bevel=0.008, parent=root, loc=(-0.065, 0, -0.04))
+    box(name + "_trigger", (0.04, 0.012, 0.022), "amber_paint", bevel=0.004, parent=root, loc=(0.03, 0, -0.024))
+    box(name + "_lockout", (0.035, 0.014, 0.012), "dark", bevel=0.003, parent=root, loc=(0.0, 0, 0.022))
+    cyl(name + "_fuelcap", 0.022, 0.015, "dark", along="y", parent=root, loc=(0.12, 0.062, -0.02))
+    box(name + "_starter", (0.04, 0.02, 0.018), grip, bevel=0.005, parent=root, loc=(0.22, 0.072, 0.07))
+    box(name + "_clutchcover", (0.13, 0.03, 0.12), "dark", bevel=0.02, parent=root, loc=(0.31, -0.072, -0.012))
+    _curve(name + "_fhandle", [(0.30, -0.064, 0.05), (0.29, -0.035, 0.165), (0.285, 0.03, 0.175), (0.295, 0.072, 0.11),
+                               (0.30, 0.072, -0.06)], 0.014, grip, parent=root, kind="BEZIER")
+    gp = C["guard"] = empty(name + "_guard_piv", root, (0.355, 0, 0.075))
+    C["guard_plate"] = box(name + "_guard", (0.012, 0.13, 0.16), "amber_paint", bevel=0.004, parent=gp, loc=(0, 0, 0.085), rot=(0, R(-12), 0))
+    x0, x1, zc, hr, by = SAW_BAR
+    box(name + "_bar", (x1 - x0, 0.006, 2 * hr), "steel", parent=root, loc=((x0 + x1) / 2, by, zc))
+    cyl(name + "_nose", hr, 0.006, "steel", along="y", parent=root, loc=(x1, by, zc))
+    cyl(name + "_nose_spr", hr * 0.55, 0.008, "dark", along="y", parent=root, loc=(x1, by - 0.001, zc))
+    C["teeth"] = []
+    tm = _flatmat("saw_chain", "#3B4048", 0.35, metal=1.0)
+    for k in range(n_teeth):
+        t_ = empty(name + "_tooth", root)
+        box(name + "_link", (0.016, 0.009, 0.008), tm, parent=t_, loc=(0, 0, 0))
+        if k % 2 == 0:
+            box(name + "_cutter", (0.009, 0.01, 0.009), "steel", parent=t_, loc=(0.002, 0, 0.007))
+        C["teeth"].append(t_)
+    C["chain_r"] = hr + 0.004
+    C["zone"] = _fan(name + "_zone", 0.06, 0, 90, glow_mat("kick_zone", "#F59E0B", 8.0), parent=root, loc=(x1, by - 0.012, zc))
+    C["zone"].hide_render = True
+    return C
+
+
+def set_chainsaw(C, s=0.0, guard=0.0, zone=False, hi_guard=False):
+    """s = chain travel (m, grows while running); guard 0 rest .. 1 pushed forward (brake on)."""
+    x0, x1, zc, hr, by = SAW_BAR
+    r = C["chain_r"]; n = len(C["teeth"]); P = 2 * (x1 - x0) + 2 * math.pi * r
+    for k, t_ in enumerate(C["teeth"]):
+        p, a = stadium_point(x0, x1, zc, r, s + k * P / n)
+        t_.location = (p.x, by - 0.002, p.z)
+        t_.rotation_euler = (0, a, 0)
+        t_.hide_render = p.x < x0 + 0.02                 # under the clutch cover
+    C["guard"].rotation_euler = (0, R(30 * guard), 0)
+    C["guard_plate"].material_slots[0].material = mat("amber_soft") if hi_guard else mat("amber_paint")
+    C["zone"].hide_render = not zone
+
+
+def build_giant_chain_brake(font_path=None, loc=GB_LOC):
+    """Latch Lab teaching model of a chain brake, ~2.2 m wide, in the XZ plane facing -Y (drum centre = origin).
+    Clutch drum + sprocket (spin), chain loop out to a bar stub on +X, steel brake band around the drum (ends at the
+    top), compression spring held by a latch, hand guard on a pivot with an inertia weight, front handle. Returns dict."""
+    G = {}
+    root = G["root"] = empty("giant_brake", loc=loc)
+    G["pitch"] = pit = empty("gb_pitch", root)              # whole model tilts here (inertia shot)
+    box("gb_board", (2.5, 0.05, 1.75), "navy", bevel=0.02, parent=pit, loc=(0.32, 0.2, 0.22))
+    box("gb_board_edge", (2.56, 0.03, 1.81), "amber_paint", parent=pit, loc=(0.32, 0.23, 0.22))
+    for x in (-0.6, 1.25):
+        box("gb_leg", (0.08, 0.08, loc[2] - 0.66), "dark", parent=root, loc=(x, 0.25, -(loc[2] + 0.66) / 2 + 0.0))
+    box("gb_base", (2.4, 0.6, 0.05), "dark", bevel=0.01, parent=root, loc=(0.32, 0.25, -loc[2] + 0.025))
+    # drum (spins about Y)
+    G["spin"] = sp = empty("gb_spin", pit)
+    G["drum_mat"] = var_mat("gb_drum", "#B9C0C9", emit=0.0, rough=0.3)
+    G["drum"] = cyl("gb_drum", GB_DRUM_R, 0.1, G["drum_mat"], segs=64, along="y", parent=sp, bevel=0.01)
+    for k in range(5):
+        a = 2 * math.pi * k / 5
+        cyl("gb_hole", 0.048, 0.012, "dark", along="y", parent=sp, loc=(0.18 * math.cos(a), -0.048, 0.18 * math.sin(a)))
+    cyl("gb_hub", 0.07, 0.03, "dark", along="y", parent=sp, loc=(0, -0.06, 0))
+    cyl("gb_spr", 0.15, 0.03, "dark", along="y", parent=sp, loc=(0, -0.095, 0))
+    for k in range(7):
+        a = 2 * math.pi * k / 7
+        box("gb_spr_t", (0.05, 0.03, 0.05), "dark", parent=sp, loc=(0.16 * math.cos(a), -0.095, 0.16 * math.sin(a)), rot=(0, -a, 0))
+    # bar stub + chain
+    bx1, br = 1.12, 0.15
+    box("gb_bar", (bx1 - 0.1, 0.02, 2 * br), "steel", parent=pit, loc=((bx1 + 0.1) / 2, -0.13, 0))
+    cyl("gb_nose", br, 0.02, "steel", along="y", parent=pit, loc=(bx1, -0.13, 0))
+    G["chain"] = []
+    for k in range(34):
+        t_ = empty("gb_tooth", pit)
+        box("gb_link", (0.06, 0.03, 0.028), _flatmat("saw_chain", "#3B4048", 0.35, metal=1.0), parent=t_)
+        if k % 2 == 0:
+            box("gb_cutter", (0.034, 0.034, 0.03), "steel", parent=t_, loc=(0.008, 0, 0.026))
+        G["chain"].append(t_)
+    G["chain_geom"] = (0.0, bx1, 0.0, 0.175)
+    # brake band (lathe ring about Y), from 125 deg around the bottom to 415 deg; ends at the top
+    G["band_mat"] = var_mat("gb_band", "#D5DAE0", emit=0.0, rough=0.25)
+    next(n for n in G["band_mat"].node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Metallic"].default_value = 1.0
+    G["band"] = lathe("gb_band", [(GB_BAND_R - 0.012, -0.045), (GB_BAND_R + 0.012, -0.045), (GB_BAND_R + 0.012, 0.045),
+                                  (GB_BAND_R - 0.012, 0.045)], G["band_mat"], a0=125, sweep=290, steps=96, parent=pit,
+                      rot=(R(90), 0, 0))
+    G["band"].rotation_euler = (R(90), 0, 0)
+    # fixed anchor at the 55 deg end, moving end (lug) at 125 deg
+    a = R(55)
+    box("gb_anchor", (0.07, 0.08, 0.07), "dark", bevel=0.01, parent=pit, loc=(0.375 * math.cos(a), 0, 0.375 * math.sin(a)))
+    G["lug"] = box("gb_lug", (0.06, 0.08, 0.06), "dark", bevel=0.01, parent=pit)
+    # compression spring (along X) anchored on the left, pushing a head that drives the link to the band lug
+    box("gb_spring_block", (0.08, 0.12, 0.14), "dark", bevel=0.01, parent=pit, loc=(-0.98, 0, 0.48))
+    G["spring"] = helix("gb_spring", 0.05, 0.009, 0.0, 0.5, 9, var_mat("gb_spring_m", "#F59E0B", emit=0.0, rough=0.35),
+                        parent=pit, loc=(-0.94, 0, 0.48))
+    G["spring_m"] = G["spring"].material_slots[0].material
+    G["head"] = cyl("gb_head", 0.065, 0.03, "steel", along="x", parent=pit)
+    G["link"] = _curve("gb_link_rod", [(0, 0, 0), (0.1, 0, 0)], 0.014, "steel", parent=pit)
+    # latch (hooks the spring head while the brake is off)
+    G["latch"] = lp = empty("gb_latch_piv", pit, (-0.36, 0, 0.62))
+    G["latch_m"] = var_mat("gb_latch_m", "#2A2F37", emit=0.0, rough=0.4)
+    box("gb_latch", (0.2, 0.05, 0.035), G["latch_m"], parent=lp, loc=(-0.08, -0.02, 0))
+    box("gb_latch_hook", (0.03, 0.05, 0.08), G["latch_m"], parent=lp, loc=(-0.17, -0.02, -0.05))
+    cyl("gb_latch_pin", 0.02, 0.07, "steel", along="y", parent=lp, loc=(0, -0.02, 0))
+    # hand guard on a pivot with an inertia weight on a short arm
+    G["guard"] = gp = empty("gb_guard_piv", pit, (-0.62, -0.06, 0.66))
+    G["guard_m"] = var_mat("gb_guard_m", "#F59E0B", emit=0.0, rough=0.35)
+    box("gb_guard", (0.05, 0.3, 0.62), G["guard_m"], bevel=0.015, parent=gp, loc=(0, 0, 0.33))
+    cyl("gb_guard_pin", 0.03, 0.4, "steel", along="y", parent=gp)
+    G["weight_m"] = var_mat("gb_weight_m", "#5A6270", emit=0.0, rough=0.3)
+    box("gb_warm", (0.44, 0.03, 0.03), "dark", parent=gp, loc=(-0.14, -0.08, -0.17), rot=(0, R(129.5), 0))
+    G["weight"] = ball("gb_weight", 0.08, G["weight_m"], parent=gp, loc=(-0.28, -0.08, -0.34))
+    G["front_handle"] = cyl("gb_fhandle", 0.045, 0.5, _flatmat("saw_grip", "#14171C", 0.85, bump=(300, 0.3)), along="y", parent=pit, loc=(-0.88, -0.05, 0.95))
+    box("gb_fh_mount", (0.05, 0.05, 0.42), "dark", parent=pit, loc=(-0.88, 0.12, 0.76))
+    return G
+
+
+def set_giant_chain_brake(G, spin_s=0.0, guard=0.0, latch=0.0, spring=0.0, band=0.0, pitch=0.0, hi=()):
+    """spin_s: chain travel (model m); guard 0..1 forward; latch 0 hooked .. 1 lifted; spring 0 compressed .. 1 extended;
+    band 0 loose .. 1 clamped on the drum; pitch deg (negative = bar end up). hi: guard, weight, spring, band, drum, latch."""
+    G["pitch"].rotation_euler = (0, R(pitch), 0)
+    x0, x1, zc, r = G["chain_geom"]
+    P = 2 * (x1 - x0) + 2 * math.pi * r; n = len(G["chain"])
+    for k, t_ in enumerate(G["chain"]):
+        p, a = stadium_point(x0, x1, zc, r, spin_s + k * P / n)
+        t_.location = (p.x, -0.155, p.z); t_.rotation_euler = (0, a, 0)
+    G["spin"].rotation_euler = (0, spin_s / r, 0)
+    G["guard"].rotation_euler = (0, R(-14 + 32 * guard), 0)
+    G["latch"].rotation_euler = (0, R(-38 * latch), 0)
+    L = 0.26 + 0.26 * spring                               # spring length along X
+    G["spring"].scale = (L / 0.5, 1, 1)
+    hx = -0.94 + L
+    G["head"].location = (hx + 0.015, 0, 0.48)
+    rb = GB_BAND_R - 0.03 * band
+    G["band"].scale = (rb / GB_BAND_R,) * 3
+    a = R(125 - 6 * band)
+    lug = Vector((rb * math.cos(a) - 0.01, 0, rb * math.sin(a) + 0.02))
+    G["lug"].location = lug
+    pts = G["link"].data.splines[0].points
+    pts[0].co = (hx + 0.03, -0.02, 0.48, 1); pts[1].co = (lug.x, -0.02, lug.z, 1)
+    glow = lambda key, m, base, e=2.5: set_var_mat(m, "#F59E0B" if key in hi else base, e if key in hi else 0.0)
+    glow("guard", G["guard_m"], "#F59E0B", 3.0)
+    glow("weight", G["weight_m"], "#5A6270")
+    glow("spring", G["spring_m"], "#F59E0B", 4.0)
+    glow("band", G["band_mat"], "#D5DAE0", 3.0)
+    glow("drum", G["drum_mat"], "#B9C0C9", 1.5)
+    glow("latch", G["latch_m"], "#2A2F37")
+
+# ---------------------------------------------------------------- winter road + giant ABS model (021)
+
+WR_LOC = (440.0, 0.0, 0.0)          # winter road set origin; road along Y, our car drives toward -Y in the right lane (x<0)
+WR_LANE = 1.8                       # lane centre offset from the centre line
+WR_STALL_Y = -34.0                  # stalled car position (local y), right lane
+AB_LOC = (0.3, 1.0, 1.18)           # giant ABS teaching model rotor centre (world, Latch Lab); axis along Y, faces -Y
+AB_ROTOR_R = 0.52
+AB_RING_R = 0.30
+
+
+def ice_mat():
+    return _flatmat("wr_ice", "#3A444D", 0.03, coat=1.0)
+
+
+def build_traffic_cone(name="cone", loc=(0, 0, 0), parent=None, h=0.7):
+    c = empty(name, parent, loc)
+    org = _flatmat("cone_orange", "#F26A1B", 0.5, coat=0.3)
+    box(name + "_base", (h * 0.55, h * 0.55, h * 0.05), _flatmat("cone_base", "#1A1A1C", 0.8), bevel=0.01, parent=c, loc=(0, 0, h * 0.025))
+    cyl(name + "_body", h * 0.2, h * 0.92, org, r2=h * 0.04, segs=24, parent=c, loc=(0, 0, h * 0.5))
+    cyl(name + "_band", h * 0.135, h * 0.14, "white", r2=h * 0.105, segs=24, parent=c, loc=(0, 0, h * 0.6))
+    return c
+
+
+def build_winter_road(font_path=None, loc=WR_LOC, y0=-110.0, y1=70.0):
+    """US two-lane rural road in winter: icy asphalt with glossy ice patches, snow-covered shoulders and banks, pines with
+    snow, a guardrail, a 'BRIDGE ICES BEFORE ROAD' warning sign, and a stalled generic sedan with hazard lights and
+    cones in the right lane at WR_STALL_Y. Overcast light. Returns dict (root, hazards, stalled)."""
+    M = _road_mats()
+    P = {}
+    root = P["root"] = empty("winter_road", loc=loc)
+    o = Vector(loc)
+    L = y1 - y0; yc = (y0 + y1) / 2
+    snow = _flatmat("wr_snow", "#E6ECF2", 0.62, bump=(5, 0.35))
+    slush = _flatmat("wr_slush", "#8C939B", 0.55, bump=(40, 0.3))
+    asph = _flatmat("wr_asphalt", "#33363B", 0.5, coat=0.25, bump=(160, 0.2))       # wet/icy sheen
+    box("wr_terrain", (300, L + 200, 0.2), snow, parent=root, loc=(0, yc, -0.3))
+    box("wr_road", (8.0, L, 0.1), asph, parent=root, loc=(0, yc, -0.05))
+    for sx in (-1, 1):
+        box("wr_edge", (0.14, L, 0.01), M["paint_w"], parent=root, loc=(sx * 3.6, yc, 0.004))
+        box("wr_slush_edge", (0.7, L, 0.03), slush, parent=root, loc=(sx * 4.15, yc, 0.0))
+        box("wr_shoulder", (2.4, L, 0.16), snow, parent=root, loc=(sx * 5.6, yc, -0.02))
+    for k in range(int(L / 12)):
+        y = y0 + k * 12 + 3
+        for dx in (-0.08, 0.08):
+            box("wr_dash", (0.12, 3.0, 0.01), M["paint_y"], parent=root, loc=(dx, y, 0.004))
+    # glossy ice patches on the asphalt (thin, slightly above the road; never coplanar with the paint)
+    import random
+    rnd = random.Random(21)
+    for k in range(30):
+        x = rnd.uniform(-3.0, 3.0); y = rnd.uniform(y0 + 10, y1 - 10)
+        cyl("wr_ice", 1.0, 0.004, ice_mat(), segs=28, parent=root, loc=(x, y, 0.009)).scale = (rnd.uniform(0.3, 0.8), rnd.uniform(0.8, 2.5), 1)
+    box("wr_ice_sheet", (3.4, 22.0, 0.004), ice_mat(), parent=root, loc=(-WR_LANE, WR_STALL_Y + 16, 0.008))
+    # stretch of unpacked fresh snow over the right lane (y 24..56) for the loose-surface shot
+    P["snow_patch"] = box("wr_fresh", (3.6, 32.0, 0.06), snow, parent=root, loc=(-WR_LANE, 40.0, 0.03))
+    for k in range(14):
+        box("wr_fresh_lump", (rnd.uniform(0.4, 1.2), rnd.uniform(0.6, 2.0), 0.05), snow, bevel=0.02, parent=root,
+            loc=(-WR_LANE + rnd.uniform(-1.6, 1.6), rnd.uniform(25, 55), 0.07))
+    # plowed snow banks (lumpy) along both sides
+    tex = bpy.data.textures.get("wr_bank_noise") or bpy.data.textures.new("wr_bank_noise", "CLOUDS")
+    tex.noise_scale = 0.8
+    for sx in (-1, 1):
+        for k in range(int(L / 6)):
+            y = y0 + k * 6 + rnd.uniform(-1, 1)
+            b = ball("wr_bank", 1.0, snow, scale=(1.3, 4.2, 0.75 + rnd.uniform(-0.15, 0.2)), parent=root, loc=(sx * 7.3, y, 0.0))
+            md = b.modifiers.new("disp", "DISPLACE"); md.texture = tex; md.strength = 0.35; md.texture_coords = "GLOBAL"
+    # guardrail on the left (oncoming side) with posts, snow on top
+    box("wr_rail", (0.06, L, 0.3), "steel", parent=root, loc=(5.2, yc, 0.62))
+    box("wr_rail_snow", (0.12, L, 0.05), snow, parent=root, loc=(5.2, yc, 0.79))
+    for k in range(int(L / 4)):
+        box("wr_rail_post", (0.1, 0.1, 0.8), "dark", parent=root, loc=(5.26, y0 + k * 4, 0.4))
+    # pines with snow caps
+    for k in range(60):
+        side = -1 if k % 2 else 1
+        x = side * rnd.uniform(10, 40); y = rnd.uniform(y0 + 10, y1 + 30)
+        h = rnd.uniform(6, 12)
+        t = build_pine((x, y, -0.2), h, root)
+        cyl("wr_cap", h * 0.13, h * 0.16, snow, r2=0.0, segs=10, parent=t, loc=(0, 0, h * 0.86))
+        cyl("wr_cap2", h * 0.2, h * 0.06, snow, r2=h * 0.14, segs=10, parent=t, loc=(0, 0, h * 0.5))
+    # warning sign on the right shoulder facing our traffic (coming along -Y)
+    P["sign"] = build_road_sign(["BRIDGE ICES", "BEFORE ROAD"], (-5.4, 26.0, 0), root, font_path, w=2.2, h=1.4, rot_z=180)
+    # stalled car with hazards + cones behind it (toward +Y)
+    P["stalled"] = build_sedan(loc=(-WR_LANE, WR_STALL_Y, 0), paint="#7A2626", parent=root)
+    P["stalled"]["root"].rotation_euler = (0, 0, R(180))
+    P["hazards"] = []
+    for sx in (-1, 1):
+        for sy, yy in ((1, 2.33), (-1, -2.33)):
+            P["hazards"].append(box("wr_haz", (0.2, 0.05, 0.08), "amber_glow", parent=P["stalled"]["root"], loc=(sx * 0.72, yy, 0.8)))
+    for k, (x, y) in enumerate([(-WR_LANE - 0.6, WR_STALL_Y + 6.0), (-WR_LANE + 0.2, WR_STALL_Y + 8.5), (-WR_LANE + 1.0, WR_STALL_Y + 11.0)]):
+        build_traffic_cone("wr_cone%d" % k, (x, y, 0.0), root)
+    # overcast light: weak sun + big soft fill
+    sun = bpy.data.lights.new("wr_sun", "SUN"); sun.energy = 1.6; sun.angle = R(12); sun.color = (0.92, 0.95, 1.0)
+    so = link(bpy.data.objects.new("wr_sun", sun)); so.rotation_euler = (R(55), 0, R(150))
+    P["sun"] = so
+    return P
+
+
+def build_giant_abs(font_path=None, loc=AB_LOC):
+    """Giant ABS teaching model in the Latch Lab: brake rotor + hub (axis along Y, facing -Y) with a toothed tone ring and
+    a wheel speed sensor, a caliper clamping the rotor top, a brake line to a hydraulic modulator block (valve plunger
+    in an x-ray window) with a small computer box on top, a PRESSURE bar column and CAR / WHEEL speed bars.
+    Returns dict; drive it with set_giant_abs."""
+    G = {}
+    root = G["root"] = empty("gabs", loc=loc)
+    stand = _flatmat("gabs_stand", "#2A2E35", 0.5, metal=0.8)
+    # pedestal + axle
+    box("gabs_base", (2.4, 0.9, 0.06), stand, bevel=0.01, parent=root, loc=(-0.35, 0.15, -loc[2] + 0.03))
+    box("gabs_post", (0.12, 0.12, loc[2] - 0.05), stand, bevel=0.01, parent=root, loc=(0, 0.25, -(loc[2]) / 2 + 0.02))
+    cyl("gabs_axle", 0.06, 0.3, "dark", along="y", parent=root, loc=(0, 0.16, 0))
+    spin = G["spin"] = empty("gabs_spin", root, (0, 0, 0))
+    # rotor: lathe disc with a hat; drilled holes as dark dots
+    lathe("gabs_rotor", [(0.17, -0.03), (AB_ROTOR_R, -0.03), (AB_ROTOR_R, 0.03), (0.17, 0.03)], "steel", steps=96, parent=spin, rot=(R(90), 0, 0))
+    cyl("gabs_hat", 0.18, 0.12, "steel", along="y", parent=spin, loc=(0, -0.08, 0), bevel=0.01)
+    cyl("gabs_hub", 0.09, 0.05, "dark", along="y", parent=spin, loc=(0, -0.16, 0), bevel=0.006)
+    for i in range(5):
+        a = 2 * math.pi * i / 5
+        cyl("gabs_stud", 0.016, 0.06, "steel", segs=10, along="y", parent=spin, loc=(0.12 * math.cos(a), -0.17, 0.12 * math.sin(a)))
+    for i in range(24):
+        a = 2 * math.pi * (i + 0.5) / 24; r = 0.36 + 0.07 * (i % 2)
+        cyl("gabs_hole", 0.014, 0.065, _flatmat("deep_black", "#020203", 0.9), segs=10, along="y", parent=spin, loc=(r * math.cos(a), 0, r * math.sin(a)))
+    # tone ring (toothed) on the hat, in front of the rotor
+    G["ring_mat"] = _flatmat("gabs_ring", "#8E949C", 0.35, metal=1.0)
+    G["teeth"] = []
+    torus("gabs_ring_base", AB_RING_R - 0.02, 0.018, G["ring_mat"], along="y", parent=spin, loc=(0, -0.1, 0))
+    for i in range(36):
+        a = 2 * math.pi * i / 36
+        t = box("gabs_tooth", (0.028, 0.04, 0.045), G["ring_mat"], parent=spin, loc=((AB_RING_R + 0.01) * math.cos(a), -0.1, (AB_RING_R + 0.01) * math.sin(a)), rot=(0, -a + R(90), 0))
+        G["teeth"].append(t)
+    # wheel speed sensor at lower right, pointing at the ring
+    sa = R(-35)
+    sens = G["sensor"] = empty("gabs_sensor", root, ((AB_RING_R + 0.2) * math.cos(sa), -0.1, (AB_RING_R + 0.2) * math.sin(sa)), (0, 90 - math.degrees(sa), 0))
+    cyl("gabs_sens_body", 0.035, 0.24, "dark", parent=sens, loc=(0, 0, 0.0), bevel=0.006)
+    G["sens_tip"] = cyl("gabs_sens_tip", 0.026, 0.03, "cyan_glow", parent=sens, loc=(0, 0, -0.13))
+    G["sens_tip_off"] = cyl("gabs_sens_tip_off", 0.026, 0.03, "steel", parent=sens, loc=(0, 0, -0.13))
+    # caliper over the top of the rotor (pads either side of the disc), fixed to the root
+    cal = G["caliper"] = empty("gabs_caliper", root, (0, 0, AB_ROTOR_R - 0.06))
+    G["cal_mat"] = _flatmat("gabs_cal", "#F59E0B", 0.38, coat=0.6)
+    box("gabs_cal_bridge", (0.34, 0.24, 0.07), G["cal_mat"], bevel=0.02, parent=cal, loc=(0, 0, 0.15))
+    for sy in (-1, 1):
+        box("gabs_cal_side", (0.34, 0.06, 0.26), G["cal_mat"], bevel=0.02, parent=cal, loc=(0, sy * 0.1, 0.05))
+    G["pads"] = []
+    for sy in (-1, 1):
+        p = box("gabs_pad", (0.28, 0.025, 0.16), _flatmat("gabs_pad", "#3B3631", 0.9, bump=(80, 0.3)), parent=cal, loc=(0, sy * 0.06, 0.01))
+        G["pads"].append((p, sy))
+    # modulator (hydraulic unit) block on the left, low; valve plunger behind an x-ray window; computer box on top
+    mod = G["mod"] = empty("gabs_mod", root, (-1.0, 0.0, -0.55))
+    box("gabs_mod_block", (0.46, 0.34, 0.32), _flatmat("gabs_alu", "#A9B0B9", 0.32, metal=1.0), bevel=0.02, parent=mod)
+    box("gabs_mod_window", (0.2, 0.01, 0.22), "glass_dark", parent=mod, loc=(0.08, -0.172, 0.0))
+    G["valve"] = empty("gabs_valve", mod, (0.08, -0.18, -0.06))
+    G["valve_mat_ok"] = mat("steel"); G["valve_mat_hi"] = mat("amber_glow")
+    G["valve_rod"] = cyl("gabs_valve_rod", 0.035, 0.12, "steel", parent=G["valve"], loc=(0, 0, 0.06))
+    cyl("gabs_valve_seat", 0.05, 0.02, "dark", parent=mod, loc=(0.08, -0.18, -0.075))
+    box("gabs_motor", (0.18, 0.2, 0.18), "dark", bevel=0.02, parent=mod, loc=(-0.31, 0.0, -0.02))
+    ecu = G["ecu"] = empty("gabs_ecu", mod, (0.0, 0.0, 0.23))
+    box("gabs_ecu_box", (0.4, 0.28, 0.14), "navy", bevel=0.02, parent=ecu)
+    G["ecu_led"] = box("gabs_ecu_led", (0.3, 0.01, 0.02), "cyan_glow", parent=ecu, loc=(0, -0.142, 0.02))
+    G["ecu_led_hi"] = box("gabs_ecu_led_hi", (0.3, 0.012, 0.03), "amber_glow", parent=ecu, loc=(0, -0.143, 0.02))
+    # brake line: modulator -> caliper, a steel tube with a glowing fluid core whose brightness follows pressure
+    pts = [(-0.77, 0.0, -0.5), (-0.55, -0.02, -0.3), (-0.5, -0.02, 0.35), (-0.3, 0.0, AB_ROTOR_R + 0.2), (-0.17, 0.0, AB_ROTOR_R + 0.1)]
+    _curve("gabs_line", pts, 0.022, "steel", parent=root, kind="BEZIER")
+    fm, nt, b = _mat("LL_gabs_fluid")
+    b.inputs["Base Color"].default_value = lin(AMBER); b.inputs["Emission Color"].default_value = lin(AMBER)
+    b.inputs["Emission Strength"].default_value = 6.0
+    G["fluid_mat"] = b
+    pts2 = [(p[0], p[1] - 0.024, p[2]) for p in pts]
+    G["fluid"] = _curve("gabs_fluid", pts2, 0.012, fm, parent=root, kind="BEZIER")
+    # sensor wire to the computer
+    _curve("gabs_wire", [((AB_RING_R + 0.32) * math.cos(sa), -0.1, (AB_RING_R + 0.32) * math.sin(sa)), (0.45, -0.1, -0.6),
+                         (-0.2, -0.1, -0.75), (-0.8, -0.1, -0.33)], 0.01, "dark", parent=root, kind="BEZIER")
+    # PRESSURE column (left of the modulator) and CAR / WHEEL speed bars (right of the rotor)
+    col = G["pcol"] = empty("gabs_pcol", root, (-1.42, -0.05, -0.62))
+    box("gabs_pcol_frame_l", (0.02, 0.03, 0.82), "steel", parent=col, loc=(-0.08, 0, 0.41))
+    box("gabs_pcol_frame_r", (0.02, 0.03, 0.82), "steel", parent=col, loc=(0.08, 0, 0.41))
+    box("gabs_pcol_frame_b", (0.18, 0.03, 0.02), "steel", parent=col, loc=(0, 0, 0.0))
+    box("gabs_pcol_back", (0.16, 0.01, 0.8), _flatmat("gabs_back", "#0A1428", 0.8), parent=col, loc=(0, 0.02, 0.41))
+    G["pfill"] = box("gabs_pfill", (0.13, 0.02, 0.78), "amber_glow", parent=col, loc=(0, 0, 0.4))
+    G["pfill"].data.transform(Matrix.Translation((0, 0, 0.39)))      # origin at the bottom
+    G["pfill"].location = (0, 0, 0.01)
+    text("gabs_plabel", "PRESSURE", 0.06, "white_glow", font_path, extrude=0.003, parent=col, loc=(0, -0.02, 0.88), rot=(R(90), 0, 0))
+    bars = G["bars"] = empty("gabs_bars", root, (0.72, -0.05, 0.42))
+    G["bar"] = {}
+    for k, (nm, z) in enumerate((("CAR", 0.1), ("WHEEL", -0.06))):
+        text("gabs_blabel", nm, 0.055, "white_glow", font_path, extrude=0.003, align="LEFT", parent=bars, loc=(0, -0.02, z - 0.02), rot=(R(90), 0, 0))
+        box("gabs_btrack", (0.46, 0.01, 0.06), _flatmat("gabs_back", "#0A1428", 0.8), parent=bars, loc=(0.48, 0.01, z))
+        f = box("gabs_bfill_" + nm, (0.44, 0.02, 0.045), "cyan_glow" if k == 0 else "amber_glow", parent=bars, loc=(0.48, 0, z))
+        f.data.transform(Matrix.Translation((0.22, 0, 0))); f.location = (0.26, 0, z)
+        G["bar"][nm] = f
+    return G
+
+
+def _bsdf(m):
+    return next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+
+
+def set_giant_abs(G, angle=0.0, pressure=1.0, valve=0.0, pulse=False, ecu_hi=False, hi=(), car=1.0, wheel=1.0, bars=True):
+    """angle: rotor angle (rad). pressure 0..1 (caliper clamp, fluid glow, PRESSURE column). valve 0..1 (plunger lifts,
+    release). pulse: sensor tip lit. hi: subset of ("ring", "sensor", "valve", "caliper", "ecu")."""
+    G["spin"].rotation_euler = (0, angle, 0)
+    for p, sy in G["pads"]:
+        p.location = (0, sy * (0.06 - 0.0 * pressure) + sy * 0.012 * (1 - pressure), 0.01)
+    G["fluid_mat"].inputs["Emission Strength"].default_value = 0.4 + 7.0 * pressure
+    G["pfill"].scale = (1, 1, max(0.02, pressure))
+    G["valve"].location = (0.08, -0.18, -0.06 + 0.07 * valve)
+    G["valve_rod"].data.materials[0] = G["valve_mat_hi"] if ("valve" in hi) else G["valve_mat_ok"]
+    G["sens_tip"].hide_render = not (pulse or "sensor" in hi); G["sens_tip_off"].hide_render = not G["sens_tip"].hide_render
+    G["ecu_led_hi"].hide_render = not (ecu_hi or "ecu" in hi)
+    ring_hi = "ring" in hi
+    _bsdf(G["ring_mat"]).inputs["Emission Color"].default_value = lin(AMBER)
+    _bsdf(G["ring_mat"]).inputs["Emission Strength"].default_value = 3.0 if ring_hi else 0.0
+    _bsdf(G["cal_mat"]).inputs["Emission Color"].default_value = lin(AMBER)
+    _bsdf(G["cal_mat"]).inputs["Emission Strength"].default_value = 1.5 * pressure if "caliper" in hi else 0.0
+    G["bar"]["CAR"].scale = (max(0.02, car), 1, 1); G["bar"]["WHEEL"].scale = (max(0.02, wheel), 1, 1)
+    show(G["bars"], bars)
