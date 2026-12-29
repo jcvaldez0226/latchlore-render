@@ -1,0 +1,164 @@
+kernel written: johnvaldez26/latchlore-render files: ['ll.py', 'scene.py', 'brand/Barlow-SemiBold.ttf', 'brand/BarlowCondensed-SemiBold.ttf', 'brand/Barlow-Regular.ttf', 'brand/BarlowCondensed-ExtraBold.ttf', 'brand/dial-psi.png']
+Kernel version 19 successfully pushed.  Please check progress at https://www.kaggle.com/code/johnvaldez26/latchlore-render
+04:16 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+04:17 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+04:18 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+04:19 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+04:20 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+04:21 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+04:22 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+04:23 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+04:24 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+04:25 johnvaldez26/latchlore-render has status "KernelWorkerStatus.QUEUED"
+04:26 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+04:27 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+04:28 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+04:29 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+04:30 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+04:31 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+04:32 johnvaldez26/latchlore-render has status "KernelWorkerStatus.RUNNING"
+04:33 johnvaldez26/latchlore-render has status "KernelWorkerStatus.COMPLETE"
+Downloading 015b-railroad-crossing-patch.mp4 to build/out-kaggle-015b-railroad-crossing-patch
+  0%|          | 0.00/5.31M [00:00<?, ?B/s] 19%|█▉        | 1.00M/5.31M [00:00<00:00, 7.36MB/s]100%|██████████| 5.31M/5.31M [00:00<00:00, 27.4MB/s]
+
+Output file downloaded to build/out-kaggle-015b-railroad-crossing-patch/015b-railroad-crossing-patch.mp4
+Downloading gpu.txt to build/out-kaggle-015b-railroad-crossing-patch
+  0%|          | 0.00/40.0 [00:00<?, ?B/s]100%|██████████| 40.0/40.0 [00:00<00:00, 329kB/s]
+
+Output file downloaded to build/out-kaggle-015b-railroad-crossing-patch/gpu.txt
+Downloading preview_0.jpg to build/out-kaggle-015b-railroad-crossing-patch
+  0%|          | 0.00/272k [00:00<?, ?B/s]100%|██████████| 272k/272k [00:00<00:00, 2.74MB/s]100%|██████████| 272k/272k [00:00<00:00, 2.74MB/s]
+
+Output file downloaded to build/out-kaggle-015b-railroad-crossing-patch/preview_0.jpg
+Downloading preview_1.jpg to build/out-kaggle-015b-railroad-crossing-patch
+  0%|          | 0.00/278k [00:00<?, ?B/s]100%|██████████| 278k/278k [00:00<00:00, 2.82MB/s]100%|██████████| 278k/278k [00:00<00:00, 2.81MB/s]
+
+Output file downloaded to build/out-kaggle-015b-railroad-crossing-patch/preview_1.jpg
+Downloading preview_2.jpg to build/out-kaggle-015b-railroad-crossing-patch
+  0%|          | 0.00/279k [00:00<?, ?B/s]100%|██████████| 279k/279k [00:00<00:00, 4.72MB/s]
+
+Output file downloaded to build/out-kaggle-015b-railroad-crossing-patch/preview_2.jpg
+Downloading result.json to build/out-kaggle-015b-railroad-crossing-patch
+  0%|          | 0.00/726 [00:00<?, ?B/s]100%|██████████| 726/726 [00:00<00:00, 5.46MB/s]
+
+Output file downloaded to build/out-kaggle-015b-railroad-crossing-patch/result.json
+Kernel log downloaded to build/out-kaggle-015b-railroad-crossing-patch/latchlore-render.log 
+total 6312
+drwxr-xr-x 2 runner runner    4096 Dec 29 04:33 .
+drwxr-xr-x 5 runner runner    4096 Dec 29 04:33 ..
+-rw-r--r-- 1 runner runner 5563716 Dec 29 04:32 015b-railroad-crossing-patch.mp4
+-rw-r--r-- 1 runner runner      40 Dec 29 04:32 gpu.txt
+-rw-r--r-- 1 runner runner   25499 Dec 29 04:33 latchlore-render.log
+-rw-r--r-- 1 runner runner  278380 Dec 29 04:32 preview_0.jpg
+-rw-r--r-- 1 runner runner  285134 Dec 29 04:32 preview_1.jpg
+-rw-r--r-- 1 runner runner  285935 Dec 29 04:32 preview_2.jpg
+-rw-r--r-- 1 runner runner     726 Dec 29 04:32 result.json
+935  render           | Saved: '/tmp/ll_frames/f_00837.jpg'\n"}
+,{"stream_name":"stdout","time":298.975777405,"data":"04:33.854  render           | Saved: '/tmp/ll_frames/f_00838.jpg'\n"}
+,{"stream_name":"stdout","time":302.805672216,"data":"04:37.684  render           | Saved: '/tmp/ll_frames/f_00839.jpg'\n"}
+,{"stream_name":"stdout","time":306.639872858,"data":"04:41.518  render           | Saved: '/tmp/ll_frames/f_00840.jpg'\n"}
+,{"stream_name":"stdout","time":310.5776518,"data":"04:45.456  render           | Saved: '/tmp/ll_frames/f_00841.jpg'\n"}
+,{"stream_name":"stdout","time":314.443862367,"data":"04:49.322  render           | Saved: '/tmp/ll_frames/f_00842.jpg'\n"}
+,{"stream_name":"stdout","time":318.273815151,"data":"04:53.152  render           | Saved: '/tmp/ll_frames/f_00843.jpg'\n"}
+,{"stream_name":"stdout","time":322.119176539,"data":"04:56.997  render           | Saved: '/tmp/ll_frames/f_00844.jpg'\n"}
+,{"stream_name":"stdout","time":326.00522508,"data":"05:00.883  render           | Saved: '/tmp/ll_frames/f_00845.jpg'\n"}
+,{"stream_name":"stdout","time":329.881469139,"data":"05:04.759  render           | Saved: '/tmp/ll_frames/f_00846.jpg'\n"}
+,{"stream_name":"stdout","time":333.759848734,"data":"05:08.638  render           | Saved: '/tmp/ll_frames/f_00847.jpg'\n"}
+,{"stream_name":"stdout","time":337.628749511,"data":"05:12.507  render           | Saved: '/tmp/ll_frames/f_00848.jpg'\n"}
+,{"stream_name":"stdout","time":341.459393923,"data":"05:16.337  render           | Saved: '/tmp/ll_frames/f_00849.jpg'\n"}
+,{"stream_name":"stdout","time":345.374761278,"data":"05:20.253  render           | Saved: '/tmp/ll_frames/f_00850.jpg'\n"}
+,{"stream_name":"stdout","time":345.375403897,"data":"frame 850 of 854 3.75 s\n"}
+,{"stream_name":"stdout","time":349.2922902,"data":"05:24.170  render           | Saved: '/tmp/ll_frames/f_00851.jpg'\n"}
+,{"stream_name":"stdout","time":353.160204432,"data":"05:28.038  render           | Saved: '/tmp/ll_frames/f_00852.jpg'\n"}
+,{"stream_name":"stdout","time":356.924319292,"data":"05:31.802  render           | Saved: '/tmp/ll_frames/f_00853.jpg'\n"}
+,{"stream_name":"stderr","time":357.060371865,"data":"ffmpeg version 7.0.2-static https://johnvansickle.com/ffmpeg/  Copyright (c) 2000-2024 the FFmpeg developers\n"}
+,{"stream_name":"stderr","time":357.060408991,"data":"  built with gcc 8 (Debian 8.3.0-6)\n"}
+,{"stream_name":"stderr","time":357.060457773,"data":"  configuration: --enable-gpl --enable-version3 --enable-static --disable-debug --disable-ffplay --disable-indev=sndio --disable-outdev=sndio --cc=gcc --enable-fontconfig --enable-frei0r --enable-gnutls --enable-gmp --enable-libgme --enable-gray --enable-libaom --enable-libfribidi --enable-libass --enable-libvmaf --enable-libfreetype --enable-libmp3lame --enable-libopencore-amrnb --enable-libopencore-amrwb --enable-libopenjpeg --enable-librubberband --enable-libsoxr --enable-libspeex --enable-libsrt --enable-libvorbis --enable-libopus --enable-libtheora --enable-libvidstab --enable-libvo-amrwbenc --enable-libvpx --enable-libwebp --enable-libx264 --enable-libx265 --enable-libxml2 --enable-libdav1d --enable-libxvid --enable-libzvbi --enable-libzimg\n"}
+,{"stream_name":"stderr","time":357.060467538,"data":"  libavutil      59.  8.100 / 59.  8.100\n"}
+,{"stream_name":"stderr","time":357.060472729,"data":"  libavcodec     61.  3.100 / 61.  3.100\n"}
+,{"stream_name":"stderr","time":357.060477182,"data":"  libavformat    61.  1.100 / 61.  1.100\n"}
+,{"stream_name":"stderr","time":357.060481711,"data":"  libavdevice    61.  1.100 / 61.  1.100\n"}
+,{"stream_name":"stderr","time":357.060491833,"data":"  libavfilter    10.  1.100 / 10.  1.100\n"}
+,{"stream_name":"stderr","time":357.060495088,"data":"  libswscale      8.  1.100 /  8.  1.100\n"}
+,{"stream_name":"stderr","time":357.060498025,"data":"  libswresample   5.  1.100 /  5.  1.100\n"}
+,{"stream_name":"stderr","time":357.060501013,"data":"  libpostproc    58.  1.100 / 58.  1.100\n"}
+,{"stream_name":"stderr","time":357.11336139,"data":"Input #0, image2, from '/tmp/ll_frames/f_%05d.jpg':\n"}
+,{"stream_name":"stderr","time":357.113391469,"data":"  Duration: 00:00:03.58, start: 0.000000, bitrate: N/A\n"}
+,{"stream_name":"stderr","time":357.11406724,"data":"  Stream #0:0: Video: mjpeg (Baseline), yuvj420p(pc, bt470bg/unknown/unknown), 1080x1920 [SAR 72:72 DAR 9:16], 24 fps, 24 tbr, 24 tbn\n"}
+,{"stream_name":"stderr","time":357.123129081,"data":"Stream mapping:\n"}
+,{"stream_name":"stderr","time":357.123155081,"data":"  Stream #0:0 -\u003e #0:0 (mjpeg (native) -\u003e h264 (libx264))\n"}
+,{"stream_name":"stderr","time":357.12493294,"data":"Press [q] to stop, [?] for help\n"}
+,{"stream_name":"stderr","time":357.145770462,"data":"[swscaler @ 0x786d98014240] deprecated pixel format used, make sure you did set range correctly\n"}
+,{"stream_name":"stderr","time":357.152514421,"data":"[swscaler @ 0x786d98021800] deprecated pixel format used, make sure you did set range correctly\n"}
+,{"stream_name":"stderr","time":357.17464937,"data":"    Last message repeated 2 times\n"}
+,{"stream_name":"stderr","time":357.17466664,"data":"[libx264 @ 0xf159580] using SAR=1/1\n"}
+,{"stream_name":"stderr","time":357.181534093,"data":"[libx264 @ 0xf159580] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512\n"}
+,{"stream_name":"stderr","time":357.188614914,"data":"[libx264 @ 0xf159580] profile High, level 4.0, 4:2:0, 8-bit\n"}
+,{"stream_name":"stderr","time":357.189430751,"data":"[libx264 @ 0xf159580] 264 - core 164 r3191 4613ac3 - H.264/MPEG-4 AVC codec - Copyleft 2003-2024 - http://www.videolan.org/x264.html - options: cabac=1 ref=3 deblock=1:0:0 analyse=0x3:0x113 me=hex subme=7 psy=1 psy_rd=1.00:0.00 mixed_ref=1 me_range=16 chroma_me=1 trellis=1 8x8dct=1 cqm=0 deadzone=21,11 fast_pskip=1 chroma_qp_offset=-2 threads=6 lookahead_threads=1 sliced_threads=0 nr=0 decimate=1 interlaced=0 bluray_compat=0 constrained_intra=0 bframes=3 b_pyramid=2 b_adapt=1 b_bias=0 direct=1 weightb=1 open_gop=0 weightp=2 keyint=250 keyint_min=24 scenecut=40 intra_refresh=0 rc_lookahead=40 rc=crf mbtree=1 crf=16.0 qcomp=0.60 qpmin=0 qpmax=69 qpstep=4 ip_ratio=1.40 aq=1:1.00\n"}
+,{"stream_name":"stderr","time":357.192558949,"data":"Output #0, mp4, to '/kaggle/working/015b-railroad-crossing-patch.mp4':\n"}
+,{"stream_name":"stderr","time":357.19257692,"data":"  Metadata:\n"}
+,{"stream_name":"stderr","time":357.192581914,"data":"    encoder         : Lavf61.1.100\n"}
+,{"stream_name":"stderr","time":357.193813716,"data":"  Stream #0:0: Video: h264 (avc1 / 0x31637661), yuv420p(progressive), 1080x1920 [SAR 1:1 DAR 9:16], q=2-31, 24 fps, 12288 tbn\n"}
+,{"stream_name":"stderr","time":357.193830413,"data":"      Metadata:\n"}
+,{"stream_name":"stderr","time":357.193834724,"data":"        encoder         : Lavc61.3.100 libx264\n"}
+,{"stream_name":"stderr","time":357.193838756,"data":"      Side data:\n"}
+,{"stream_name":"stderr","time":357.19384272,"data":"        cpb: bitrate max/min/avg: 0/0/0 buffer size: 0 vbv_delay: N/A\n"}
+,{"stream_name":"stderr","time":366.934525301,"data":"frame=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A speed=N/A    \rframe=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A speed=N/A    \rframe=    2 fps=1.3 q=21.0 size=       0KiB time=00:00:00.00 bitrate=N/A speed=   0x    \rframe=    7 fps=3.5 q=21.0 size=     512KiB time=00:00:00.20 bitrate=20134.5kbits/s speed=0.104x    \rframe=   10 fps=4.0 q=21.0 size=     512KiB time=00:00:00.33 bitrate=12584.1kbits/s speed=0.133x    \rframe=   14 fps=4.7 q=21.0 size=     768KiB time=00:00:00.50 bitrate=12583.7kbits/s speed=0.167x    \rframe=   18 fps=5.1 q=21.0 size=    1280KiB time=00:00:00.66 bitrate=15729.2kbits/s speed=0.19x    \rframe=   21 fps=5.2 q=21.0 size=    1280KiB time=00:00:00.79 bitrate=13245.7kbits/s speed=0.198x    \rframe=   28 fps=6.2 q=21.0 size=    1792KiB time=00:00:01.08 bitrate=13551.2kbits/s speed=0.241x    \rframe=   33 fps=6.6 q=21.0 size=    2304KiB time=00:00:01.29 bitrate=14612.7kbits/s speed=0.258x    \rframe=   36 fps=6.5 q=21.0 size=    2304KiB time=00:00:01.41 bitrate=13323.4kbits/s speed=0.257x    \rframe=   44 fps=7.3 q=21.0 size=    2816KiB time=00:00:01.75 bitrate=13182.3kbits/s speed=0.291x    \rframe=   48 fps=7.4 q=21.0 size=    3072KiB time=00:00:01.91 bitrate=13130.2kbits/s speed=0.295x    \rframe=   52 fps=7.4 q=21.0 size=    3328KiB time=00:00:02.08 bitrate=13086.4kbits/s speed=0.297x    \rframe=   59 fps=7.9 q=21.0 size=    3840KiB time=00:00:02.37 bitrate=13245.3kbits/s speed=0.316x    \rframe=   62 fps=7.7 q=21.0 size=    4096KiB time=00:00:02.50 bitrate=13421.9kbits/s speed=0.312x    \rframe=   68 fps=8.0 q=21.0 size=    4352KiB time=00:00:02.75 bitrate=12964.4kbits/s speed=0.323x    \rframe=   74 fps=8.2 q=21.0 size=    4608KiB time=00:00:03.00 bitrate=12583.0kbits/s speed=0.333x    \rframe=   80 fps=8.4 q=21.0 size=    5120KiB time=00:00:03.25 bitrate=12905.7kbits/s speed=0.342x    \r[out#0/mp4 @ 0xf14f4c0] video:5431KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: 0.035349%\n"}
+,{"stream_name":"stderr","time":366.934605947,"data":"frame=   86 fps=8.8 q=-1.0 Lsize=    5433KiB time=00:00:03.50 bitrate=12717.1kbits/s speed=0.357x    \n"}
+,{"stream_name":"stderr","time":366.93749093,"data":"[libx264 @ 0xf159580] frame I:2     Avg QP:13.21  size:185776\n"}
+,{"stream_name":"stderr","time":366.937510277,"data":"[libx264 @ 0xf159580] frame P:22    Avg QP:15.40  size:100578\n"}
+,{"stream_name":"stderr","time":366.937514471,"data":"[libx264 @ 0xf159580] frame B:62    Avg QP:17.19  size: 48013\n"}
+,{"stream_name":"stderr","time":366.937518673,"data":"[libx264 @ 0xf159580] consecutive B-frames:  2.3%  4.7%  0.0% 93.0%\n"}
+,{"stream_name":"stderr","time":366.937522681,"data":"[libx264 @ 0xf159580] mb I  I16..4:  5.9% 83.9% 10.2%\n"}
+,{"stream_name":"stderr","time":366.937526877,"data":"[libx264 @ 0xf159580] mb P  I16..4:  2.2% 23.2%  1.5%  P16..4: 31.4% 24.1% 11.4%  0.0%  0.0%    skip: 6.3%\n"}
+,{"stream_name":"stderr","time":366.93753119,"data":"[libx264 @ 0xf159580] mb B  I16..4:  0.5%  3.8%  0.1%  B16..8: 37.3% 15.7%  3.4%  direct:12.9%  skip:26.3%  L0:45.0% L1:37.4% BI:17.6%\n"}
+,{"stream_name":"stderr","time":366.937535571,"data":"[libx264 @ 0xf159580] 8x8 transform intra:86.0% inter:70.3%\n"}
+,{"stream_name":"stderr","time":366.937539633,"data":"[libx264 @ 0xf159580] coded y,uvDC,uvAC intra: 72.4% 48.8% 19.3% inter: 34.2% 26.3% 3.5%\n"}
+,{"stream_name":"stderr","time":366.937543792,"data":"[libx264 @ 0xf159580] i16 v,h,dc,p: 39% 20% 13% 27%\n"}
+,{"stream_name":"stderr","time":366.937547719,"data":"[libx264 @ 0xf159580] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu: 19% 20% 40%  3%  4%  3%  5%  3%  5%\n"}
+,{"stream_name":"stderr","time":366.937551992,"data":"[libx264 @ 0xf159580] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 34% 28% 15%  4%  5%  3%  4%  2%  4%\n"}
+,{"stream_name":"stderr","time":366.937556315,"data":"[libx264 @ 0xf159580] i8c dc,h,v,p: 54% 20% 22%  4%\n"}
+,{"stream_name":"stderr","time":366.937560665,"data":"[libx264 @ 0xf159580] Weighted P-Frames: Y:0.0% UV:0.0%\n"}
+,{"stream_name":"stderr","time":366.937564697,"data":"[libx264 @ 0xf159580] ref P L0: 47.2%  8.4% 30.3% 14.0%\n"}
+,{"stream_name":"stderr","time":366.93756889,"data":"[libx264 @ 0xf159580] ref B L0: 74.7% 20.4%  4.9%\n"}
+,{"stream_name":"stderr","time":366.937572913,"data":"[libx264 @ 0xf159580] ref B L1: 90.7%  9.3%\n"}
+,{"stream_name":"stderr","time":366.937577092,"data":"[libx264 @ 0xf159580] kb/s:12415.39\n"}
+,{"stream_name":"stdout","time":366.950063834,"data":"{\n"}
+,{"stream_name":"stdout","time":366.950093312,"data":"  \"job\": {\n"}
+,{"stream_name":"stdout","time":366.950098373,"data":"    \"out_name\": \"015b-railroad-crossing-patch\",\n"}
+,{"stream_name":"stdout","time":366.950102629,"data":"    \"scene\": \"render-jobs/scenes/015-railroad-crossing.py\",\n"}
+,{"stream_name":"stdout","time":366.950106734,"data":"    \"fps\": 24,\n"}
+,{"stream_name":"stdout","time":366.950110528,"data":"    \"duration\": 49.6,\n"}
+,{"stream_name":"stdout","time":366.950121093,"data":"    \"res\": [\n"}
+,{"stream_name":"stdout","time":366.950123949,"data":"      1080,\n"}
+,{"stream_name":"stdout","time":366.950135618,"data":"      1920\n"}
+,{"stream_name":"stdout","time":366.9501383,"data":"    ],\n"}
+,{"stream_name":"stdout","time":366.950140856,"data":"    \"samples\": 24,\n"}
+,{"stream_name":"stdout","time":366.950143425,"data":"    \"frame_start\": 768,\n"}
+,{"stream_name":"stdout","time":366.950145936,"data":"    \"frame_end\": 854,\n"}
+,{"stream_name":"stdout","time":366.950148833,"data":"    \"assets\": [\n"}
+,{"stream_name":"stdout","time":366.950151347,"data":"      {\n"}
+,{"stream_name":"stdout","time":366.950153899,"data":"        \"url\": \"https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr\",\n"}
+,{"stream_name":"stdout","time":366.950156716,"data":"        \"name\": \"sky.hdr\"\n"}
+,{"stream_name":"stdout","time":366.950159306,"data":"      }\n"}
+,{"stream_name":"stdout","time":366.950161671,"data":"    ]\n"}
+,{"stream_name":"stdout","time":366.950164174,"data":"  },\n"}
+,{"stream_name":"stdout","time":366.950166603,"data":"  \"gpu\": \"Tesla T4, 15360 MiB\\nTesla T4, 15360 MiB\",\n"}
+,{"stream_name":"stdout","time":366.950169285,"data":"  \"assets_ok\": [\n"}
+,{"stream_name":"stdout","time":366.950171763,"data":"    \"sky.hdr\"\n"}
+,{"stream_name":"stdout","time":366.950174228,"data":"  ],\n"}
+,{"stream_name":"stdout","time":366.950176619,"data":"  \"blender\": \"5.3.1\",\n"}
+,{"stream_name":"stdout","time":366.950179203,"data":"  \"mp4\": \"015b-railroad-crossing-patch.mp4\",\n"}
+,{"stream_name":"stdout","time":366.950181844,"data":"  \"mp4_bytes\": 5563716,\n"}
+,{"stream_name":"stdout","time":366.950184346,"data":"  \"frames\": 86,\n"}
+,{"stream_name":"stdout","time":366.950186797,"data":"  \"sec_per_frame_first\": 8.34,\n"}
+,{"stream_name":"stdout","time":366.950189259,"data":"  \"sec_per_frame_avg\": 3.66,\n"}
+,{"stream_name":"stdout","time":366.950191763,"data":"  \"total_s\": 365.6\n"}
+,{"stream_name":"stdout","time":366.950194259,"data":"}\n"}
+,{"stream_name":"stderr","time":370.095420935,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":370.095453954,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":370.405613672,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":370.405642562,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":371.507481445,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":372.678958759,"data":"[NbConvertApp] Writing 973728 bytes to __results__.html\n"}
+]

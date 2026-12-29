@@ -1,0 +1,32 @@
+{
+  "job": {
+    "out_name": "015b-railroad-crossing-patch",
+    "scene": "render-jobs/scenes/015-railroad-crossing.py",
+    "fps": 24,
+    "duration": 49.6,
+    "res": [
+      1080,
+      1920
+    ],
+    "samples": 24,
+    "frame_start": 768,
+    "frame_end": 854,
+    "assets": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr",
+        "name": "sky.hdr"
+      }
+    ]
+  },
+  "gpu": "Tesla T4, 15360 MiB\nTesla T4, 15360 MiB",
+  "assets_ok": [
+    "sky.hdr"
+  ],
+  "blender": "5.3.1",
+  "mp4": "015b-railroad-crossing-patch.mp4",
+  "mp4_bytes": 5563716,
+  "frames": 86,
+  "sec_per_frame_first": 8.34,
+  "sec_per_frame_avg": 3.66,
+  "total_s": 365.6
+}
