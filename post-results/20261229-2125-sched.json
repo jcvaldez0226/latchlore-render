@@ -1,0 +1,29 @@
+{
+ "job": "20261229-2125-sched.json",
+ "type": "posts",
+ "posts": [
+  {
+   "ref": "013-facebook",
+   "service": "facebook",
+   "http": 200,
+   "ok": true,
+   "status": "scheduled",
+   "dueAt": "2026-12-30T23:30:00.000Z"
+  },
+  {
+   "ref": "013-tiktok",
+   "service": "tiktok",
+   "http": 200,
+   "ok": true,
+   "status": "scheduled",
+   "dueAt": "2026-12-30T23:45:00.000Z"
+  },
+  {
+   "ref": "005-youtube",
+   "service": "youtube",
+   "http": 200,
+   "ok": false,
+   "error": "Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan."
+  }
+ ]
+}
