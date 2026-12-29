@@ -1,0 +1,53 @@
+{
+ "type": "posts",
+ "posts": [
+  {
+   "ref": "014-facebook",
+   "service": "facebook",
+   "text": "How does a smoke alarm smell smoke? It doesn't. Ionization alarms run a tiny current between two plates, and smoke breaks it up. Photoelectric alarms aim a light away from a sensor, and smoke scatters it onto the sensor. Ionization reacts faster to flaming fires, photoelectric to smoldering ones, so experts say use both or a dual-sensor alarm. About two-thirds of home fire deaths happen in homes with no working smoke alarm. Test yours monthly and replace it every 10 years. When did you last test yours? 👇 #howitworks #firesafety #smokealarm #homesafety #science",
+   "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/014-smoke-detector/smoke-detector.mp4",
+   "dueAt": "2027-01-01T09:30:00+08:00",
+   "metadata": {
+    "facebook": {
+     "type": "reel"
+    }
+   }
+  },
+  {
+   "ref": "014-tiktok",
+   "service": "tiktok",
+   "text": "How does a smoke alarm smell smoke? 🔥 It has no nose, just a tiny current and a hidden beam of light. When did you last test yours? #howitworks #firesafety #smokealarm #engineering #fyp",
+   "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/014-smoke-detector/smoke-detector.mp4",
+   "dueAt": "2027-01-01T10:30:00+08:00",
+   "metadata": {
+    "tiktok": {
+     "isAiGenerated": true
+    }
+   }
+  },
+  {
+   "ref": "015-facebook",
+   "service": "facebook",
+   "text": "How does a railroad crossing know a train is coming? The rails tell it. A small current runs down one rail, through a relay, and back up the other. A train's steel wheels and axles short the rails, the relay drops, and the lights start flashing at least 20 seconds before the train arrives. Gates must be fully down at least 5 seconds before the train. And it's fail-safe: lose power or break a rail and the warning turns on, while the gates fall by gravity. Never drive around a lowered gate. Did you know the rails were the sensor? 👇 #howitworks #trains #railroad #engineering #safety",
+   "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/015-railroad-crossing/railroad-crossing.mp4",
+   "dueAt": "2027-01-01T11:30:00+08:00",
+   "metadata": {
+    "facebook": {
+     "type": "reel"
+    }
+   }
+  },
+  {
+   "ref": "015-tiktok",
+   "service": "tiktok",
+   "text": "How does a railroad crossing know a train is coming? 🚆 The rails are the sensor, and if anything fails, the gates drop anyway. Did you know this? #howitworks #trains #railroad #engineering #fyp",
+   "videoUrl": "https://br-young-dew-bixq5xl6.storage.c-5.ap-southeast-1.aws.neon.tech/latchlore/015-railroad-crossing/railroad-crossing.mp4",
+   "dueAt": "2027-01-01T12:30:00+08:00",
+   "metadata": {
+    "tiktok": {
+     "isAiGenerated": true
+    }
+   }
+  }
+ ]
+}
