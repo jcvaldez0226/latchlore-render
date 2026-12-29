@@ -5163,3 +5163,226 @@ def set_escalator_model(G, s, power=True, brake=0.0, hi=(), tripped=(), jam=0.0,
         G["jam"].location = (0.0, 0.03 - 0.06 * jam, 0.05)
     E["comb_lo"].location = (0, E["comb_lo_y"] - 0.05 * jam, 0.0)
     G["beam"].hide_render = not missing_beam
+
+# ---------------------------------------------------------------- oxygen masks: cabin PSU + giant chemical oxygen generator (019)
+
+AC_LOC = (360.0, 0.0, 0.0)          # airplane cabin set origin for 019 (the 005 cabin is built at the world origin; move its root here)
+OG_LOC = (0.0, 0.85, 1.05)          # giant oxygen generator axis centre (world, Latch Lab); canister along X
+
+
+def mask_mat():
+    return _flatmat("o2_cup", "#F2C230", 0.45)
+
+
+def bag_soft_mat():
+    if "o2_bag" in _cache and _cache["o2_bag"].name in bpy.data.materials:
+        return _cache["o2_bag"]
+    m = var_mat("o2_bag", "#E8EEF2", emit=0.0, rough=0.15, alpha=0.45)
+    _cache["o2_bag"] = m
+    return m
+
+
+def build_o2_mask(name, parent=None, loc=(0, 0, 0), scale=1.0):
+    """Passenger oxygen mask: yellow cup (opening toward local -Y), elastic band, clear reservoir bag hanging under it.
+    The tube is a separate curve (see set_o2_tube). Returns the root empty."""
+    r = empty(name, parent, loc)
+    r.scale = (scale, scale, scale)
+    cup = lathe(name + "_cup", [(0.0, 0.0), (0.026, 0.0), (0.05, 0.045), (0.056, 0.07), (0.05, 0.07), (0.044, 0.05), (0.022, 0.008), (0.0, 0.008)],
+                mask_mat(), steps=32, parent=r, rot=(R(90), 0, 0), loc=(0, 0.035, 0))
+    torus(name + "_rim", 0.053, 0.005, _flatmat("o2_rim", "#E4E8EC", 0.4), segs=32, rs=8, along="y", parent=r, loc=(0, -0.035, 0))
+    torus(name + "_band", 0.075, 0.003, _flatmat("o2_band", "#C9CDD2", 0.6), segs=32, rs=6, along="z", parent=r, loc=(0, 0.0, 0.0)).scale = (1.0, 0.6, 1)
+    ball(name + "_bag", 0.04, bag_soft_mat(), scale=(1.0, 0.7, 1.6), parent=r, loc=(0, 0.04, -0.09))
+    cyl(name + "_neck", 0.012, 0.04, mask_mat(), parent=r, loc=(0, 0.04, -0.03))
+    return r
+
+
+def build_psu(name, parent=None, loc=(0, 0, 0), side=-1, n_masks=4, font_path=None, span=0.48, rot_z=0.0):
+    """Passenger service unit under the overhead bin, centred over a 3-seat block. Panel ~0.75 (X) x 0.5 (Y), faces down.
+    Mask door hinged on its aisle edge; masks hang on tubes from the chemical generator in the box (x-ray-able).
+    Returns dict: root, door (pivot), masks[(root, tube, top)], gen (canister), gen_mats, lights."""
+    P = {"masks": []}
+    root = P["root"] = empty(name, parent, loc, (0, 0, rot_z))
+    lining = _flatmat("lining", "#CFCAC0", 0.55, bump=(120, 0.03))
+    trim = _flatmat("psu_trim", "#B9B4AA", 0.5)
+    PL = span + 0.3
+    P["box"] = box(name + "_box", (PL, 0.5, 0.06), lining, bevel=0.01, parent=root, loc=(0, 0, 0.03))
+    # reading lights + call button (aisle half)
+    P["lights"] = []
+    for k, dx in enumerate((-span / 2, 0.0, span / 2)):
+        cyl(name + "_rl", 0.022, 0.01, trim, parent=root, loc=(dx, -side * 0.17, -0.002))
+        P["lights"].append(cyl(name + "_rlg", 0.015, 0.004, "white_glow", parent=root, loc=(dx, -side * 0.17, -0.007)))
+    cyl(name + "_vent", 0.018, 0.012, "dark", parent=root, loc=(span / 2 + 0.1, -side * 0.17, -0.004))
+    # mask door (window half), hinged on the edge toward the aisle
+    hy = -side * 0.05
+    P["door"] = dv = empty(name + "_door_piv", root, (0, hy, -0.003))
+    box(name + "_door", (span + 0.12, 0.18, 0.012), lining, bevel=0.004, parent=dv, loc=(0, side * 0.09, -0.004))
+    box(name + "_door_gap", (span + 0.13, 0.19, 0.004), "dark", parent=root, loc=(0, hy + side * 0.09, 0.004))
+    # generator canister inside the box (only seen in x-ray)
+    P["gen_mat"] = var_mat(name + "_gen", "#8E959E", emit=0.0, rough=0.35)
+    P["gen"] = cyl(name + "_gen", 0.025, 0.3, P["gen_mat"], along="x", parent=root, loc=(0, hy + side * 0.1, 0.03))
+    P["shell"] = [P["box"]]
+    # masks: start stowed (inside), drop to hang below
+    for k in range(n_masks):
+        dx = -span / 2 + span * k / max(n_masks - 1, 1)
+        top = Vector((dx, hy + side * 0.1, 0.0))
+        m = build_o2_mask(name + "_mask%d" % k, root, top)
+        tube = _curve(name + "_tube%d" % k, [top, top + Vector((0, 0, -0.1)), top + Vector((0, 0, -0.2))], 0.0045,
+                      _flatmat("o2_tube", "#CFE6D2", 0.3), parent=root)
+        P["masks"].append((m, tube, top))
+    return P
+
+
+def set_o2_tube(tube, a, b_, sag=0.0):
+    pts = tube.data.splines[0].points
+    a, b_ = Vector(a), Vector(b_)
+    for i, p_ in enumerate(pts):
+        u = i / (len(pts) - 1)
+        c = a.lerp(b_, u) + Vector((0, 0, -sag * math.sin(math.pi * u)))
+        p_.co = (c.x, c.y, c.z, 1)
+
+
+def set_psu(P, t, door=0.0, drop=0.0, side=-1, pulled=None, pull_to=None, xray=False, gen_hot=0.0):
+    """door 0..1 (swings open 100 deg), drop 0..1 (masks fall to ~0.55 m below the panel, with damped sway),
+    pulled = index of a mask moved to pull_to (a point in the PSU's local frame), xray shows the canister."""
+    P["door"].rotation_euler = (R(side * -100 * door), 0, 0)
+    L = 0.42
+    for k, (m, tube, top) in enumerate(P["masks"]):
+        d = min(1.0, drop * (1 + 0.08 * k)) if drop < 1 else 1.0
+        fall = L * (d * d * (3 - 2 * d)) if d < 1 else L
+        sway = 0.0
+        if drop > 0.6:
+            ts = max(0.0, (drop - 0.6))
+            sway = 0.05 * math.sin(t * 5.2 + k * 1.3) * math.exp(-ts * 1.5)
+        pos = top + Vector((sway * 0.4, sway, -0.02 - fall)) if drop > 0 else top + Vector((0, 0, 0.02))
+        if pulled == k and pull_to is not None:
+            pos = Vector(pull_to)
+        m.location = pos
+        m.rotation_euler = (0, 0, R(-90 * side * 0) + sway * 2)
+        show(m, drop > 0)
+        tube.hide_render = drop <= 0
+        set_o2_tube(tube, top + Vector((0, 0, 0.0)), pos + Vector((0, 0.04, -0.01)), sag=0.06 if pulled == k else 0.0)
+    P["box"].material_slots[0].material = mat("xray_dim") if xray else _flatmat("lining", "#CFCAC0", 0.55)
+    set_var_mat(P["gen_mat"], mix_hex("#8E959E", "#FF7A1A", gen_hot), 4.0 * gen_hot)
+
+
+def build_giant_o2_generator(font_path=None, loc=OG_LOC):
+    """Latch Lab teaching model of a chemical oxygen generator, ~1.5 m long, axis along X, cut open toward -Y.
+    +X end: firing assembly (spring, striker held back by a pin with a pull ring + lanyard), percussion cap.
+    Core: sodium chlorate block in 14 slices (colour per frame: fresh / burning / spent). -X end: filter + outlet,
+    tube up and over to a giant mask. Oxygen dots run along the tube. Returns dict."""
+    G = {}
+    root = G["root"] = empty("giant_o2", loc=loc)
+    Lh, R0 = 0.62, 0.2
+    G["shell_mat"] = var_mat("go2_shell", "#B5BCC6", emit=0.0, rough=0.3)
+    sh = lathe("go2_shell", [(R0 - 0.015, -Lh), (R0, -Lh), (R0, Lh), (R0 - 0.015, Lh)], G["shell_mat"], a0=-50, sweep=280,
+               steps=80, parent=root, rot=(0, R(90), 0))
+    G["shell"] = sh
+    for x in (-Lh, Lh):                       # end caps (cut open too)
+        lathe("go2_cap", [(0.0, -0.01), (R0, -0.01), (R0, 0.01), (0.0, 0.01)], G["shell_mat"], a0=-50, sweep=280, steps=60,
+              parent=root, loc=(x, 0, 0), rot=(0, R(90), 0))
+    # insulation sleeve
+    lathe("go2_ins", [(R0 - 0.04, -Lh + 0.02), (R0 - 0.015, -Lh + 0.02), (R0 - 0.015, Lh - 0.02), (R0 - 0.04, Lh - 0.02)],
+          _flatmat("go2_ins", "#D8C9A3", 0.9, bump=(90, 0.3)), a0=-48, sweep=276, steps=60, parent=root, rot=(0, R(90), 0))
+    # core slices: from x = -0.5 (outlet end) to +0.38 (cap end); burn runs from the cap toward the outlet
+    G["slices"] = []
+    n = 14; x0, x1, rc = -0.5, 0.38, R0 - 0.06
+    for k in range(n):
+        xa = x0 + (x1 - x0) * k / n; xb = x0 + (x1 - x0) * (k + 1) / n
+        m = var_mat("go2_core%d" % k, "#EFE6D2", emit=0.0, rough=0.85)
+        o = lathe("go2_core", [(0.0, xa), (rc, xa), (rc, xb - 0.003), (0.0, xb - 0.003)], m, a0=-46, sweep=272, steps=48,
+                  parent=root, rot=(0, R(90), 0))
+        o.rotation_euler = (0, 0, 0)
+        o.data.transform(Matrix.Rotation(R(90), 4, "Y") @ Matrix.Rotation(0, 4, "Z"))
+        G["slices"].append((o, m, (xa + xb) / 2))
+    # fix orientation: lathe revolves around Z; we transformed the mesh so its axis is X
+    # percussion cap (brass) at the +X end of the core
+    G["cap_mat"] = var_mat("go2_cap", "#C9A23A", emit=0.0, rough=0.3)
+    G["cap"] = cyl("go2_capsule", 0.035, 0.03, G["cap_mat"], along="x", parent=root, loc=(x1 + 0.02, 0, 0))
+    # firing assembly: guide tube, striker (moves along X), spring behind it, pin through the guide
+    cyl("go2_guide", 0.05, 0.2, mat("xray_dim"), along="x", parent=root, loc=(x1 + 0.15, 0, 0))
+    G["striker"] = st_ = empty("go2_striker", root, (x1 + 0.2, 0, 0))
+    cyl("go2_str_body", 0.032, 0.1, "steel", along="x", parent=st_, loc=(0, 0, 0))
+    cyl("go2_str_tip", 0.012, 0.04, "steel", r2=0.002, along="x", parent=st_, loc=(-0.07, 0, 0))
+    G["str_tip"] = st_
+    G["spring"] = helix("go2_spring", 0.03, 0.005, 0.0, 0.12, 7, "amber_paint", parent=root, loc=(x1 + 0.25, 0, 0))
+    G["pin"] = pin = empty("go2_pin", root, (x1 + 0.17, 0, 0))
+    cyl("go2_pin_rod", 0.008, 0.22, "steel", parent=pin, loc=(0, 0, 0.04))
+    torus("go2_pin_ring", 0.035, 0.006, "steel", along="y", parent=pin, loc=(0, 0, 0.18))
+    G["lanyard"] = _curve("go2_lanyard", [(0, 0, 0.2), (0, 0, 0.4), (0, 0, 0.6)], 0.004, _flatmat("go2_cord", "#E8E2D0", 0.7), parent=pin)
+    G["lan_pts"] = [Vector((0, 0, 0.215)), Vector((-0.08, -0.06, 0.3)), Vector((-0.2, -0.1, 0.34))]
+    # outlet + filter at -X, tube to a giant mask hanging in front-left
+    box("go2_filter", (0.04, 0.26, 0.26), _flatmat("go2_filter", "#5D646E", 0.7, metal=0.5, bump=(400, 0.6)), parent=root, loc=(x0 - 0.04, 0, 0))
+    cyl("go2_outlet", 0.025, 0.14, "steel", along="x", parent=root, loc=(-Lh - 0.07, 0, 0))
+    tube_pts = [Vector((-Lh - 0.14, 0, 0)), Vector((-Lh - 0.3, 0, 0.05)), Vector((-Lh - 0.42, -0.1, -0.15)), Vector((-Lh - 0.45, -0.18, -0.4))]
+    G["tube_m"] = var_mat("go2_tube_m", "#CFE6D2", rough=0.2, alpha=0.6)
+    G["tube"] = _curve("go2_tube", tube_pts, 0.018, G["tube_m"], parent=root, kind="BEZIER")
+    G["tube_pts"] = tube_pts
+    G["mask"] = build_o2_mask("go2_mask", root, tube_pts[-1] + Vector((0, -0.05, -0.12)), scale=3.0)
+    G["dots"] = [ball("go2_dot", 0.014, "cyan_glow", parent=root) for _ in range(14)]
+    # heat glow ring lights (visible only when hot)
+    G["heat"] = []
+    for k in range(3):
+        G["heat"].append(torus("go2_heat%d" % k, R0 + 0.03 + 0.03 * k, 0.004, glow_mat("go2_heat", "#FF6A1A", 6.0),
+                               segs=48, rs=6, along="x", parent=root, loc=(-0.3 + 0.3 * k, 0, 0)))
+    # stand
+    for x in (-0.45, 0.45):
+        box("go2_saddle", (0.06, 0.34, 0.08), "dark", bevel=0.01, parent=root, loc=(x, 0, -R0 - 0.03))
+        box("go2_leg", (0.05, 0.05, 1.0 - R0 - 0.07), "dark", parent=root, loc=(x, 0, -(1.0 + R0 + 0.07) / 2))
+    box("go2_base", (1.2, 0.5, 0.04), "navy", bevel=0.01, parent=root, loc=(0, 0, -1.03))
+    return G
+
+
+def _bez_eval(pts, u):
+    """Catmull-ish smooth path through the control points (for the oxygen dots)."""
+    n = len(pts) - 1
+    s = min(max(u, 0.0), 0.9999) * n; i = int(s); f = s - i
+    p0 = pts[max(i - 1, 0)]; p1 = pts[i]; p2 = pts[min(i + 1, n)]; p3 = pts[min(i + 2, n)]
+    return 0.5 * ((2 * p1) + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f)
+
+
+def set_giant_o2_generator(G, t, pin=0.0, fire=0.0, burn=0.0, flow=0.0, hot=0.0, xray=True, hi=()):
+    """pin 0 in .. 1 pulled out; fire 0 cocked .. 1 striker hit the cap (cap flashes for fire in 1..1.3 via 'hi');
+    burn 0..1 burn front from the cap to the outlet; flow 0..1 oxygen dots; hot 0..1 shell glow.
+    hi: 'pin', 'striker', 'cap', 'core', 'tube' get an amber glow."""
+    x1 = 0.38
+    G["pin"].location = (x1 + 0.17, -0.0, 0.0 + 0.32 * ease_io(pin))
+    G["pin"].rotation_euler = (R(-25 * pin), 0, 0)
+    lp = G["lanyard"].data.splines[0].points
+    for p_, c in zip(lp, G["lan_pts"]):
+        c2 = c + Vector((0, 0, 0.05 * pin))
+        p_.co = (c2.x, c2.y, c2.z, 1)
+    G["striker"].location = (x1 + 0.2 - 0.12 * ease_in(fire), 0, 0)
+    G["spring"].scale = (1.0 + 0.9 * ease_in(fire), 1, 1)
+    cap_flash = 1.0 if "cap" in hi else 0.0
+    set_var_mat(G["cap_mat"], "#FFD27A" if cap_flash else "#C9A23A", 25.0 * cap_flash)
+    front = 1.0 - burn                              # 1 = cap end (x1), 0 = outlet end
+    n = len(G["slices"])
+    for k, (o, m, xc) in enumerate(G["slices"]):
+        u = (k + 0.5) / n                            # 0 outlet .. 1 cap
+        if burn <= 0:
+            set_var_mat(m, "#F59E0B" if "core" in hi else "#EFE6D2", 1.5 if "core" in hi else 0.0)
+        elif u > front + 0.07:
+            set_var_mat(m, "#4A4640", 0.0)           # spent
+        elif u > front - 0.02:
+            set_var_mat(m, "#FF8A1E", 14.0)          # burning front
+        else:
+            set_var_mat(m, "#F59E0B" if "core" in hi else "#EFE6D2", 1.5 if "core" in hi else 0.0)
+    set_var_mat(G["shell_mat"], mix_hex("#B5BCC6", "#E0702A", hot), 2.5 * hot)
+    for h in G["heat"]:
+        h.hide_render = hot < 0.3
+    G["shell"].hide_render = False
+    G["shell"].material_slots[0].material = mat("xray") if xray else G["shell_mat"]
+    for k, d in enumerate(G["dots"]):
+        u = ((t * 0.45 + k / len(G["dots"])) % 1.0)
+        d.location = _bez_eval(G["tube_pts"], u)
+        d.hide_render = flow <= 0.05 or u > flow * 1.05
+    gl = "tube" in hi
+    G["tube"].material_slots[0].material = mat("amber_soft") if gl else G["tube_m"]
+
+
+def ease_io(u):
+    u = max(0.0, min(1.0, u)); return u * u * (3 - 2 * u)
+
+
+def ease_in(u):
+    u = max(0.0, min(1.0, u)); return u * u
