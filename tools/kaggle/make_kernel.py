@@ -81,7 +81,7 @@ print(json.dumps(res, indent=2))
 '''
 (out_dir / "latchlore_render.py").write_text(kernel)
 user = job.get("kaggle_user", "johnvaldez26")
-slug = "latchlore-render"                      # separate kernel from Curio's "curio-render"
+slug = job.get("kernel_slug", "latchlore-render")  # separate kernel from Curio's "curio-render"; override if a version is stuck QUEUED on Kaggle
 (out_dir / "kernel-metadata.json").write_text(json.dumps({
     "id": f"{user}/{slug}", "title": slug, "code_file": "latchlore_render.py", "language": "python",
     "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
